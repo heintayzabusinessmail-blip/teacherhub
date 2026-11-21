@@ -198,7 +198,7 @@ export function MeetingReminderToast({ onSelectTab }: MeetingReminderToastProps)
             : 'Supportive baseline visit with Tr Hein (not a test)',
         startIso: obs.plannedDateIso,
         startMs,
-        targetTab: 'my-month-1',
+        targetTab: 'meetings',
       });
     });
 

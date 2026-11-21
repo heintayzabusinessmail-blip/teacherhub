@@ -3,7 +3,6 @@ import {
   BookOpen,
   Calendar,
   CalendarClock,
-  CheckSquare,
   ClipboardList,
   Compass,
   Eye,
@@ -15,6 +14,7 @@ import {
   MessageSquare,
   Moon,
   Shield,
+  Sparkles,
   Sun,
   Users,
   X,
@@ -46,7 +46,7 @@ const ALL_NAV_ITEMS: NavItemDef[] = [
   { id: 'home', label: 'Home', shortLabel: 'Home', icon: Home, group: 'core' },
   { id: 'plan', label: 'About Me & Our Plan', shortLabel: 'About & Plan', icon: Compass, group: 'core' },
   { id: 'roadmap', label: '6-Month Roadmap', shortLabel: 'Roadmap', icon: Calendar, group: 'core' },
-  { id: 'my-month-1', label: 'My Month 1', shortLabel: 'My M1', icon: CheckSquare, group: 'core' },
+  { id: 'guide', label: 'How to Use Hub', shortLabel: 'Guide', icon: Sparkles, group: 'core' },
   { id: 'meetings', label: 'Meetings', shortLabel: 'Meetings', icon: CalendarClock, group: 'core' },
   { id: 'team', label: 'Meet the Team', shortLabel: 'Team', icon: Users, group: 'team' },
   { id: 'resources', label: 'Resource Library', shortLabel: 'Library', icon: FolderOpen, group: 'team' },
@@ -57,7 +57,7 @@ const ALL_NAV_ITEMS: NavItemDef[] = [
   { id: 'admin', label: 'Admin Dashboard', shortLabel: 'Admin', icon: Shield, group: 'admin' },
 ];
 
-const MOBILE_PRIMARY_TABS: NavTab[] = ['home', 'plan', 'resources', 'my-month-1'];
+const MOBILE_PRIMARY_TABS: NavTab[] = ['home', 'guide', 'meetings', 'resources'];
 
 export function AppShell({ activeTab, onSelectTab, children }: AppShellProps) {
   const {

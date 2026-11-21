@@ -27,6 +27,7 @@ export const PAGE_SUMMARIES = {
   resources: 'In short: Find, preview, bookmark, and save personal notes on every YAO coursebook, slide deck, and activity.',
   training: 'In short: Join our twice-monthly training workshops, RSVP in one click, and share a short weekly reflection.',
   myMonth1: 'In short: Track your Month 1 checklist, complete your New Teacher Welcome Pack & Zoom readiness, submit weekly feedback, and read private observation notes.',
+  guide: 'In short: Follow our fun 6-step interactive guide bar to master the YAO Teacher Hub in under 5 minutes.',
   meetings: 'In short: Vote on our Weekly Academic Team Meeting time with Tr YAO (MMT), join via Zoom, add agenda topics, read takeaways, and book your 1-to-1 chat.',
   voice: 'In short: Tell Tr Hein what support helps you most, search hard student questions, or send an anonymous idea.',
   tools: 'In short: Submit your weekly lesson plan for quick supportive pointers from Tr Hein, or copy & download ready-made YAO forms.',

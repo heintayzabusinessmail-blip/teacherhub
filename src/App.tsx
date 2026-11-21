@@ -10,7 +10,7 @@ import { RoadmapPage } from './pages/RoadmapPage';
 import { TeamPage } from './pages/TeamPage';
 import { ResourcesPage } from './pages/ResourcesPage';
 import { TrainingPage } from './pages/TrainingPage';
-import { MyMonth1Page } from './pages/MyMonth1Page';
+import { TeacherGuidePage } from './pages/TeacherGuidePage';
 import { MeetingsPage } from './pages/MeetingsPage';
 import { VoicePage } from './pages/VoicePage';
 import { ToolsPage } from './pages/ToolsPage';
@@ -110,12 +110,12 @@ function HubRouter() {
       {activeTab === 'team' && <TeamPage />}
       {activeTab === 'resources' && <ResourcesPage />}
       {activeTab === 'training' && <TrainingPage />}
-      {activeTab === 'my-month-1' && <MyMonth1Page onNavigate={setActiveTab} />}
+      {activeTab === 'guide' && <TeacherGuidePage onNavigate={setActiveTab} />}
       {activeTab === 'meetings' && <MeetingsPage />}
       {activeTab === 'voice' && <VoicePage />}
       {activeTab === 'tools' && <ToolsPage />}
       {activeTab === 'good-practice' && <GoodPracticePage />}
-      {activeTab === 'admin' && <AdminPage />}
+      {activeTab === 'admin' && <AdminPage onNavigate={setActiveTab} />}
     </AppShell>
   );
 }

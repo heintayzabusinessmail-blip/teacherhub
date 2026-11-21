@@ -506,6 +506,7 @@ export function MeetingsPage() {
         trainingSessions={trainingSessions}
         observations={observations}
         weeklyMeetingInfo={weeklyMeetingInfo}
+        meetingAgendaItems={meetingAgendaItems}
         myVote={myVote}
         myUid={user?.uid || ''}
         isAdmin={isAdmin}

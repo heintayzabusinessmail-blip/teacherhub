@@ -51,7 +51,12 @@ import {
 import { downloadMonth1ReportPdf } from '../utils/pdfExport';
 import { clearAllSampleData, seedFictionalSampleData } from '../utils/seedData';
 import { formatWeeklyOptionLabel } from './MeetingsPage';
-import type { ObservationDoc, UserPresenceDoc, UserRole } from '../types';
+import { MyMonth1Page } from './MyMonth1Page';
+import type { NavTab, ObservationDoc, UserPresenceDoc, UserRole } from '../types';
+
+interface AdminPageProps {
+  onNavigate: (tab: NavTab) => void;
+}
 
 const ONLINE_WINDOW_MS = 150_000; // 2.5 mins heartbeat threshold
 
@@ -59,7 +64,7 @@ const TAB_LABELS: Record<string, string> = {
   home: 'Home',
   plan: 'About & Plan',
   roadmap: '6-Month Roadmap',
-  'my-month-1': 'My Month 1',
+  guide: 'How to Use Hub',
   meetings: 'Meetings',
   team: 'Meet the Team',
   resources: 'Resource Library',
@@ -80,6 +85,7 @@ function isPresenceOnline(u: UserPresenceDoc, nowMs: number): boolean {
 type AdminSubTab =
   | 'overview'
   | 'active-users'
+  | 'my-month-1'
   | 'submissions'
   | 'allowlist'
   | 'slots'
@@ -87,7 +93,7 @@ type AdminSubTab =
   | 'surveys'
   | 'report';
 
-export function AdminPage() {
+export function AdminPage({ onNavigate }: AdminPageProps) {
   const {
     user,
     isPrimaryOwner,
@@ -529,6 +535,7 @@ export function AdminPage() {
               label: `Active Users (${onlineUsersCount} online · ${sortedActiveUsers.length})`,
               showOnlineDot: onlineUsersCount > 0,
             },
+            { id: 'my-month-1', label: 'My Month 1' },
             { id: 'submissions', label: `Teacher Submissions (${totalSubmissionsCount})` },
             { id: 'surveys', label: `Surveys (${allSurveys.length}) & Box (${suggestions.length})` },
             { id: 'slots', label: `1-to-1 Slots (${oneToOneSlots.length})` },
@@ -1018,6 +1025,9 @@ export function AdminPage() {
           )}
         </section>
       )}
+
+      {/* TAB 1A-2: My Month 1 (Admin Workspace) */}
+      {subTab === 'my-month-1' && <MyMonth1Page onNavigate={onNavigate} />}
 
       {/* TAB 1B: Live Teacher Submissions Hub */}
       {subTab === 'submissions' && (

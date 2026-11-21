@@ -9,8 +9,10 @@ import {
   Download,
   ExternalLink,
   GraduationCap,
+  Search,
   Users,
   Video,
+  X,
 } from 'lucide-react';
 import {
   downloadIcsEvent,
@@ -23,6 +25,7 @@ import {
   toDateKey,
 } from '../utils/helpers';
 import type {
+  MeetingAgendaItem,
   ObservationDoc,
   OneToOneSlot,
   TrainingSession,
@@ -35,6 +38,7 @@ interface MeetingsCalendarProps {
   trainingSessions: TrainingSession[];
   observations: ObservationDoc[];
   weeklyMeetingInfo: WeeklyMeetingInfo | null;
+  meetingAgendaItems?: MeetingAgendaItem[];
   myVote: WeeklyMeetingVote | null;
   myUid: string;
   isAdmin: boolean;
@@ -68,6 +72,7 @@ interface CalendarSession {
   zoomLink?: string;
   slotId?: string;
   isMine: boolean;
+  searchText: string;
 }
 
 const WEEKDAY_HEADERS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -125,6 +130,7 @@ export function MeetingsCalendar({
   trainingSessions,
   observations,
   weeklyMeetingInfo,
+  meetingAgendaItems = [],
   myVote,
   myUid,
   isAdmin,
@@ -144,6 +150,7 @@ export function MeetingsCalendar({
   const [viewMonth, setViewMonth] = useState(todayParts.month);
   const [selectedDateKey, setSelectedDateKey] = useState(todayKey);
   const [filter, setFilter] = useState<CalendarFilter>('all');
+  const [searchQuery, setSearchQuery] = useState('');
 
   const goPrevMonth = () => {
     if (viewMonth === 0) {
@@ -193,11 +200,18 @@ export function MeetingsCalendar({
           ? 'Confirmed Weekly'
           : 'Weekly Team Slot';
 
+    const agendaSearchBlob = meetingAgendaItems
+      .map((a) => `${a.topic} ${a.details} ${a.authorName}`)
+      .join(' ');
+
     for (let day = 1; day <= daysInMonth; day++) {
       const dow = new Date(Date.UTC(viewYear, viewMonth, day)).getUTCDay();
       if (dow === 0) {
         const dKey = toDateKey(viewYear, viewMonth, day);
         const startIso = myanmarYmdHmToIso(viewYear, viewMonth, day, weeklyHour, 0);
+        const weeklyTitle = 'Weekly Academic Team Meeting (Tr YAO)';
+        const weeklySubtitle =
+          weeklyMeetingInfo?.meetingDateLabel || 'Every Sunday · Myanmar Time (MMT)';
         items.push({
           id: `weekly_${dKey}`,
           dateKey: dKey,
@@ -208,13 +222,21 @@ export function MeetingsCalendar({
               : weeklyTimeRange,
           durationMins: 60,
           kind: 'weekly_team',
-          title: 'Weekly Academic Team Meeting (Tr YAO)',
-          subtitle:
-            weeklyMeetingInfo?.meetingDateLabel ||
-            'Every Sunday · Myanmar Time (MMT)',
+          title: weeklyTitle,
+          subtitle: weeklySubtitle,
           badge: weeklyBadge,
           zoomLink: weeklyMeetingInfo?.zoomLink?.trim() || undefined,
           isMine: true,
+          searchText: [
+            weeklyTitle,
+            weeklySubtitle,
+            weeklyBadge,
+            weeklyMeetingInfo?.customTimeLabel || '',
+            weeklyMeetingInfo?.latestNotes || '',
+            agendaSearchBlob,
+          ]
+            .join(' ')
+            .toLowerCase(),
         });
       }
     }
@@ -230,6 +252,18 @@ export function MeetingsCalendar({
 
       if (!isMine && !isOpen && !isAdmin) continue;
 
+      const slotTitle = slot.label || '1-to-1 Welcome Meeting';
+      const slotSubtitle = isMine
+        ? `Booked by You · ${slot.durationMins} mins${slot.notes ? ` · "${slot.notes}"` : ''}`
+        : isOpen
+          ? `Available 1-to-1 slot · ${slot.durationMins} mins with Tr Hein`
+          : `Booked by ${slot.bookedByName} · ${slot.durationMins} mins${slot.notes ? ` · "${slot.notes}"` : ''}`;
+      const slotBadge = isMine
+        ? 'Your 1-to-1'
+        : isOpen
+          ? 'Open 1-to-1'
+          : `Booked · ${slot.bookedByName}`;
+
       items.push({
         id: `slot_${slot.id}`,
         dateKey: dKey,
@@ -237,15 +271,21 @@ export function MeetingsCalendar({
         timeLabel: formatMyanmarTimeOnly(slot.dateTimeIso),
         durationMins: slot.durationMins || 20,
         kind: isMine ? 'one_to_one_mine' : isOpen ? 'one_to_one_open' : 'one_to_one_other',
-        title: slot.label || '1-to-1 Welcome Meeting',
-        subtitle: isMine
-          ? `Booked by You · ${slot.durationMins} mins${slot.notes ? ` · "${slot.notes}"` : ''}`
-          : isOpen
-            ? `Available 1-to-1 slot · ${slot.durationMins} mins with Tr Hein`
-            : `Booked by ${slot.bookedByName} · ${slot.durationMins} mins`,
-        badge: isMine ? 'Your 1-to-1' : isOpen ? 'Open 1-to-1' : `Booked · ${slot.bookedByName}`,
+        title: slotTitle,
+        subtitle: slotSubtitle,
+        badge: slotBadge,
         slotId: slot.id,
         isMine,
+        searchText: [
+          slotTitle,
+          slotSubtitle,
+          slotBadge,
+          slot.bookedByName || '',
+          slot.notes || '',
+          '1-to-1',
+        ]
+          .join(' ')
+          .toLowerCase(),
       });
     }
 
@@ -255,6 +295,9 @@ export function MeetingsCalendar({
       const parts = getMyanmarDateParts(session.dateTimeIso);
       if (parts.year !== viewYear || parts.month !== viewMonth) continue;
       const dKey = toDateKey(parts.year, parts.month, parts.day);
+      const trainingSubtitle = `${session.topic ? `${session.topic} · ` : ''}${session.presenter} · ${session.durationMins} mins`;
+      const trainingBadge =
+        session.status === 'completed' ? 'Workshop (Done)' : 'Training Workshop';
       items.push({
         id: `training_${session.id}`,
         dateKey: dKey,
@@ -263,10 +306,20 @@ export function MeetingsCalendar({
         durationMins: session.durationMins || 45,
         kind: 'training',
         title: session.title,
-        subtitle: `Workshop · ${session.presenter} · ${session.durationMins} mins`,
-        badge: session.status === 'completed' ? 'Workshop (Done)' : 'Training Workshop',
+        subtitle: trainingSubtitle,
+        badge: trainingBadge,
         zoomLink: session.zoomLink?.trim() || undefined,
         isMine: true,
+        searchText: [
+          session.title,
+          session.topic || '',
+          session.presenter || '',
+          session.tryThisWeek || '',
+          trainingBadge,
+          'workshop training',
+        ]
+          .join(' ')
+          .toLowerCase(),
       });
     }
 
@@ -276,6 +329,11 @@ export function MeetingsCalendar({
       const parts = getMyanmarDateParts(obs.plannedDateIso);
       if (parts.year !== viewYear || parts.month !== viewMonth) continue;
       const dKey = toDateKey(parts.year, parts.month, parts.day);
+      const obsTitle = isAdmin
+        ? `Observation: ${obs.teacherName} (${obs.levelClass})`
+        : `Class Observation (${obs.levelClass})`;
+      const obsSubtitle = obs.purposeNote || 'Developmental class visit';
+      const obsBadge = obs.status === 'scheduled' ? 'Scheduled Obs' : 'Observation';
       items.push({
         id: `obs_${obs.id}`,
         dateKey: dKey,
@@ -283,12 +341,22 @@ export function MeetingsCalendar({
         timeLabel: formatMyanmarTimeOnly(obs.plannedDateIso),
         durationMins: 45,
         kind: 'observation',
-        title: isAdmin
-          ? `Observation: ${obs.teacherName} (${obs.levelClass})`
-          : `Class Observation (${obs.levelClass})`,
-        subtitle: obs.purposeNote || 'Developmental class visit',
-        badge: obs.status === 'scheduled' ? 'Scheduled Obs' : 'Observation',
+        title: obsTitle,
+        subtitle: obsSubtitle,
+        badge: obsBadge,
         isMine: true,
+        searchText: [
+          obsTitle,
+          obsSubtitle,
+          obsBadge,
+          obs.teacherName || '',
+          obs.levelClass || '',
+          obs.whatWorked || '',
+          obs.supportAgreed || '',
+          'observation class',
+        ]
+          .join(' ')
+          .toLowerCase(),
       });
     }
 
@@ -298,6 +366,7 @@ export function MeetingsCalendar({
     viewYear,
     viewMonth,
     weeklyMeetingInfo,
+    meetingAgendaItems,
     myVote,
     oneToOneSlots,
     trainingSessions,
@@ -306,24 +375,30 @@ export function MeetingsCalendar({
     isAdmin,
   ]);
 
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+
   const filteredSessions = useMemo(() => {
+    const tokens = normalizedQuery ? normalizedQuery.split(/\s+/).filter(Boolean) : [];
     return monthSessions.filter((s) => {
-      if (filter === 'all') return true;
-      if (filter === 'mine') return s.isMine;
-      if (filter === 'weekly') return s.kind === 'weekly_team';
-      if (filter === 'one_to_one') {
-        return (
-          s.kind === 'one_to_one_mine' ||
-          s.kind === 'one_to_one_open' ||
-          s.kind === 'one_to_one_other'
-        );
+      if (filter === 'mine' && !s.isMine) return false;
+      if (filter === 'weekly' && s.kind !== 'weekly_team') return false;
+      if (
+        filter === 'one_to_one' &&
+        s.kind !== 'one_to_one_mine' &&
+        s.kind !== 'one_to_one_open' &&
+        s.kind !== 'one_to_one_other'
+      ) {
+        return false;
       }
-      if (filter === 'training_obs') {
-        return s.kind === 'training' || s.kind === 'observation';
+      if (filter === 'training_obs' && s.kind !== 'training' && s.kind !== 'observation') {
+        return false;
+      }
+      if (tokens.length > 0) {
+        return tokens.every((tok) => s.searchText.includes(tok));
       }
       return true;
     });
-  }, [monthSessions, filter]);
+  }, [monthSessions, filter, normalizedQuery]);
 
   const sessionsByDate = useMemo(() => {
     const map = new Map<string, CalendarSession[]>();
@@ -432,6 +507,39 @@ export function MeetingsCalendar({
             Today
           </button>
         </div>
+      </div>
+
+      {/* Search Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 text-[#7A6888] dark:text-[#9D8AAD] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            aria-label="Search calendar events by student name or session topic"
+            placeholder="Search calendar by student/name, class, or session topic..."
+            className="w-full min-h-[42px] pl-10 pr-10 py-2 rounded-xl border border-[#E5D9EC] dark:border-[#332442] bg-[#FAF7FC] dark:bg-[#160F1F] text-sm text-[#1F122B] dark:text-[#F5EEF9] placeholder:text-[#7A6888] dark:placeholder:text-[#9D8AAD] focus:outline-none focus:ring-2 focus:ring-[#3B1050]/30 dark:focus:ring-[#D98EB3]/40"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              aria-label="Clear calendar search"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-[#7A6888] hover:text-[#3B1050] dark:hover:text-[#F5EEF9] hover:bg-[#EFE4F5] dark:hover:bg-[#2A1D38] transition-colors"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+        {normalizedQuery && (
+          <div className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-[#F4EEF7] dark:bg-[#2A1D38] text-xs font-semibold text-[#3B1050] dark:text-[#E8D5F5] shrink-0">
+            <span className="tabular-nums">
+              {filteredSessions.length}{' '}
+              {filteredSessions.length === 1 ? 'match' : 'matches'} in {MONTH_NAMES[viewMonth]}
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Filter Bar + Quick Month Totals */}
@@ -618,38 +726,61 @@ export function MeetingsCalendar({
           {selectedDaySessions.length === 0 ? (
             <div className="py-4 text-center space-y-2">
               <p className="text-xs text-[#5A4A66] dark:text-[#BBAAC9]">
-                No sessions scheduled on this date.
+                {normalizedQuery
+                  ? `No matching sessions on this date for "${searchQuery.trim()}".`
+                  : 'No sessions scheduled on this date.'}
               </p>
-              {upcomingInMonth.length > 0 && (
+
+              {normalizedQuery && filteredSessions.length === 0 && (
+                <div className="pt-1 space-y-2">
+                  <p className="text-[11px] text-[#7A6888] dark:text-[#9D8AAD]">
+                    No events in {MONTH_NAMES[viewMonth]} {viewYear} match your search. Try another
+                    keyword or switch months.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="min-h-[34px] inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-[#3B1050] hover:bg-[#4E1869] text-white text-xs font-semibold"
+                  >
+                    Clear search
+                  </button>
+                </div>
+              )}
+
+              {(normalizedQuery ? filteredSessions : upcomingInMonth).length > 0 && (
                 <div className="pt-3 border-t border-[#E5D9EC] dark:border-[#332442] text-left space-y-2">
                   <p className="text-[11px] font-bold uppercase tracking-wider text-[#7A6888] dark:text-[#9D8AAD]">
-                    Upcoming in {MONTH_NAMES[viewMonth]}
+                    {normalizedQuery
+                      ? `Matching in ${MONTH_NAMES[viewMonth]} (${filteredSessions.length})`
+                      : `Upcoming in ${MONTH_NAMES[viewMonth]}`}
                   </p>
                   <div className="space-y-1.5">
-                    {upcomingInMonth.map((ev) => (
-                      <button
-                        key={ev.id}
-                        type="button"
-                        onClick={() => setSelectedDateKey(ev.dateKey)}
-                        className="w-full p-2.5 rounded-xl bg-white dark:bg-[#1F1629] border border-[#E5D9EC] dark:border-[#332442] hover:border-[#A8567F] text-left flex items-center justify-between gap-2 transition-colors"
-                      >
-                        <div className="min-w-0 flex items-center gap-2">
-                          <span
-                            className={`w-2.5 h-2.5 rounded-full shrink-0 ${getKindDotClass(
-                              ev.kind
-                            )}`}
-                          />
-                          <div className="min-w-0">
-                            <p className="text-xs font-bold text-[#1F122B] dark:text-[#F5EEF9] truncate">
-                              {ev.title}
-                            </p>
-                            <p className="text-[11px] text-[#5A4A66] dark:text-[#BBAAC9]">
-                              {ev.dateKey} · {ev.timeLabel}
-                            </p>
+                    {(normalizedQuery ? filteredSessions.slice(0, 8) : upcomingInMonth).map(
+                      (ev) => (
+                        <button
+                          key={ev.id}
+                          type="button"
+                          onClick={() => setSelectedDateKey(ev.dateKey)}
+                          className="w-full p-2.5 rounded-xl bg-white dark:bg-[#1F1629] border border-[#E5D9EC] dark:border-[#332442] hover:border-[#A8567F] text-left flex items-center justify-between gap-2 transition-colors"
+                        >
+                          <div className="min-w-0 flex items-center gap-2">
+                            <span
+                              className={`w-2.5 h-2.5 rounded-full shrink-0 ${getKindDotClass(
+                                ev.kind
+                              )}`}
+                            />
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-[#1F122B] dark:text-[#F5EEF9] truncate">
+                                {ev.title}
+                              </p>
+                              <p className="text-[11px] text-[#5A4A66] dark:text-[#BBAAC9] truncate">
+                                {ev.dateKey} · {ev.timeLabel}
+                              </p>
+                            </div>
                           </div>
-                        </div>
-                      </button>
-                    ))}
+                        </button>
+                      )
+                    )}
                   </div>
                 </div>
               )}

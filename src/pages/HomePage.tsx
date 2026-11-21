@@ -82,8 +82,8 @@ export function HomePage({ onNavigate }: HomePageProps) {
     if (!mySlot) {
       return {
         label: 'Pick a 15–20 min 1-to-1 welcome meeting slot',
-        cta: 'Book a slot',
-        tab: 'my-month-1' as NavTab,
+        cta: 'Open Meetings',
+        tab: 'meetings' as NavTab,
       };
     }
     const pendingFeedbackObs = observations.find(
@@ -91,9 +91,9 @@ export function HomePage({ onNavigate }: HomePageProps) {
     );
     if (pendingFeedbackObs) {
       return {
-        label: 'Read your private observation feedback & share your view',
-        cta: 'Open My Month 1',
-        tab: 'my-month-1' as NavTab,
+        label: 'Check your scheduled class observation & notes',
+        cta: isAdmin ? 'Open Admin Dashboard' : 'Open Meetings',
+        tab: (isAdmin ? 'admin' : 'meetings') as NavTab,
       };
     }
     if (nextTraining?.tryThisWeek) {
@@ -163,6 +163,44 @@ export function HomePage({ onNavigate }: HomePageProps) {
         title={`Hello, ${displayName}`}
         inShort={PAGE_SUMMARIES.home}
       />
+
+      {/* Interactive 6-Step Teacher Guide Bar Shortcut */}
+      <section className="rounded-2xl bg-gradient-to-r from-[#3B1050] via-[#591B6E] to-[#A8567F] text-white p-4 sm:p-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4 no-print">
+        <div className="space-y-2 min-w-0">
+          <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-purple-100">
+            <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+            <span>Step-by-Step Teacher Guide · New to the Hub?</span>
+          </div>
+          <p className="text-sm sm:text-base font-bold leading-snug">
+            Learn how to use YAO Teacher Hub in 6 easy, interactive steps
+          </p>
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-purple-100">
+            {[
+              '1. Team Card',
+              '2. Meetings & Calendar',
+              '3. Library',
+              '4. Voice & FAQ',
+              '5. Lesson Plans',
+              '6. Training',
+            ].map((step) => (
+              <span
+                key={step}
+                className="px-2 py-0.5 rounded-lg bg-white/15 border border-white/20 font-medium"
+              >
+                {step}
+              </span>
+            ))}
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => onNavigate('guide')}
+          className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-white hover:bg-[#FAF7FC] text-[#3B1050] text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 shadow-xs transition-colors"
+        >
+          Open Step-by-Step Guide
+          <ArrowRight className="w-4 h-4" />
+        </button>
+      </section>
 
       {/* Pinned Message from Tr Hein */}
       <section className="bg-white dark:bg-[#1F1629] rounded-2xl border border-[#E5D9EC] dark:border-[#332442] p-5 sm:p-6 shadow-sm space-y-3">
@@ -330,7 +368,7 @@ export function HomePage({ onNavigate }: HomePageProps) {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <button
                 type="button"
-                onClick={() => onNavigate('my-month-1')}
+                onClick={() => onNavigate('meetings')}
                 className="min-h-[40px] inline-flex items-center gap-1.5 text-sm font-semibold text-[#3B1050] dark:text-[#E2B8D0] hover:underline"
               >
                 {mySlot ? 'Manage my slot' : 'Pick a 1-to-1 slot'} <ArrowRight className="w-4 h-4" />

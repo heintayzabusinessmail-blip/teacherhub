@@ -304,7 +304,13 @@ export function NotificationBar({ onSelectTab }: NotificationBarProps) {
       markLocalSeen([n.id]);
     }
     if (n.targetTab) {
-      onSelectTab(n.targetTab as NavTab);
+      const resolvedTab: NavTab =
+        n.targetTab === 'my-month-1'
+          ? isAdmin
+            ? 'admin'
+            : 'meetings'
+          : (n.targetTab as NavTab);
+      onSelectTab(resolvedTab);
     }
     setLiveToast(null);
     setDrawerOpen(false);
@@ -798,8 +804,8 @@ export function NotificationBar({ onSelectTab }: NotificationBarProps) {
                       className="min-h-[40px] px-2.5 py-1.5 rounded-xl border border-[#E5D9EC] dark:border-[#332442] bg-white dark:bg-[#1F1629] text-xs"
                     >
                       <option value="">Link button: None</option>
+                      <option value="guide">Link to: How to Use Hub (Teacher Guide)</option>
                       <option value="meetings">Link to: Meetings (Weekly &amp; 1-to-1)</option>
-                      <option value="my-month-1">Link to: My Month 1 (Checklist, Welcome Pack &amp; Feedback)</option>
                       <option value="tools">Link to: Lesson Plans &amp; Tools</option>
                       <option value="voice">Link to: Teacher Voice &amp; Survey</option>
                       <option value="training">Link to: Training</option>

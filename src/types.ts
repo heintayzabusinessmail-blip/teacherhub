@@ -9,7 +9,7 @@ export type NavTab =
   | 'team'
   | 'resources'
   | 'training'
-  | 'my-month-1'
+  | 'guide'
   | 'meetings'
   | 'voice'
   | 'tools'
