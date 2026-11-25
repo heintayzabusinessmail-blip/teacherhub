@@ -1,6 +1,29 @@
 export const MYANMAR_TIME_ZONE = 'Asia/Yangon';
 export const MYANMAR_TIME_LABEL = 'Myanmar Time (MMT, UTC+06:30)';
 
+export function normalizeExternalUrl(raw?: string): string | undefined {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return undefined;
+  if (/^(javascript|data|vbscript):/i.test(trimmed)) return undefined;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+}
+
+export function getGmailComposeUrl(args: {
+  to: string[];
+  subject: string;
+  body: string;
+}): string {
+  const params = new URLSearchParams({
+    view: 'cm',
+    fs: '1',
+    to: args.to.join(','),
+    su: args.subject,
+    body: args.body,
+  });
+  return `https://mail.google.com/mail/?${params.toString()}`;
+}
+
 export function formatLocalDateTime(iso: string): string {
   if (!iso) return 'Date to be confirmed';
   const d = new Date(iso);

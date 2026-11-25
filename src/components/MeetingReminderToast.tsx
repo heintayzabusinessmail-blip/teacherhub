@@ -14,6 +14,7 @@ import {
   formatMyanmarClock,
   formatMyanmarTimeOnly,
   getNextMyanmarSundaySlotIso,
+  normalizeExternalUrl,
 } from '../utils/helpers';
 import {
   ensureNotificationAudioUnlocked,
@@ -154,6 +155,7 @@ export function MeetingReminderToast({ onSelectTab }: MeetingReminderToastProps)
         startIso: slot.dateTimeIso,
         startMs,
         targetTab: 'meetings',
+        zoomLink: normalizeExternalUrl(slot.zoomLink),
       });
     });
 

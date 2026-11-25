@@ -185,6 +185,8 @@ export interface OneToOneSlot {
   bookedByUid: string;
   bookedByName: string;
   notes: string;
+  zoomLink?: string;
+  inviteMessage?: string;
   isSample: boolean;
   createdAt?: Timestamp | null;
   updatedAt?: Timestamp | null;
@@ -265,7 +267,7 @@ export interface SyllabusEntry {
   updatedAt?: Timestamp | null;
 }
 
-export type NotificationAudience = 'admin' | 'teachers' | 'all';
+export type NotificationAudience = 'admin' | 'teachers' | 'all' | 'user';
 
 export type NotificationCategory =
   | 'survey_submitted'
@@ -277,7 +279,8 @@ export type NotificationCategory =
   | 'lesson_plan_submitted'
   | 'faq_asked'
   | 'resource_suggested'
-  | 'admin_notice';
+  | 'admin_notice'
+  | 'meeting_reminder';
 
 export interface HubNotification {
   id: string;
@@ -289,6 +292,8 @@ export interface HubNotification {
   actorUid: string;
   actorName: string;
   targetTab: string;
+  targetUid?: string;
+  actionUrl?: string;
   readByAdmin: boolean;
   createdAt?: Timestamp | null;
 }

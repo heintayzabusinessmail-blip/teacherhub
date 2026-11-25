@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlarmClock,
+  BellRing,
   CalendarCheck,
   CalendarClock,
   CalendarPlus,
@@ -12,6 +13,7 @@ import {
   ExternalLink,
   Eye,
   FileText,
+  Link2,
   ListTodo,
   MessageSquare,
   Plus,
@@ -47,11 +49,17 @@ import {
   getNextMyanmarSundaySlotIso,
   getViewerTimeZone,
   MYANMAR_TIME_LABEL,
+  normalizeExternalUrl,
 } from '../utils/helpers';
 import { notifyAdminOfTeacherAction } from '../utils/notifications';
 import { dispatchPreviewMeetingToast } from '../components/MeetingReminderToast';
 import { MeetingsCalendar } from '../components/MeetingsCalendar';
-import type { MeetingAgendaItem, WeeklyMeetingOption } from '../types';
+import { OneToOneInviteModal } from '../components/OneToOneInviteModal';
+import type { MeetingAgendaItem, NavTab, WeeklyMeetingOption } from '../types';
+
+interface MeetingsPageProps {
+  onNavigate?: (tab: NavTab) => void;
+}
 
 const WEEKLY_MEETING_OPTIONS: Array<{
   id: WeeklyMeetingOption;
@@ -81,7 +89,7 @@ export function formatWeeklyOptionLabel(option: WeeklyMeetingOption, suggestedTi
   return suggestedTime?.trim() ? `Other: ${suggestedTime.trim()}` : 'Other suggested time';
 }
 
-export function MeetingsPage() {
+export function MeetingsPage({ onNavigate }: MeetingsPageProps) {
   const {
     user,
     isAdmin,
@@ -124,9 +132,10 @@ export function MeetingsPage() {
   const [agendaDetails, setAgendaDetails] = useState('');
   const [savingAgenda, setSavingAgenda] = useState(false);
 
-  // 1-to-1 Booking state
+  // 1-to-1 Booking & Admin Invite/Zoom Modal state
   const [bookingNotes, setBookingNotes] = useState('');
   const [busySlotId, setBusySlotId] = useState<string | null>(null);
+  const [activeInviteSlotId, setActiveInviteSlotId] = useState<string | null>(null);
 
   useEffect(() => {
     const id = window.setInterval(() => setMmtClockText(formatMyanmarClock()), 15_000);
@@ -149,6 +158,16 @@ export function MeetingsPage() {
   const availableSlots = useMemo(
     () => oneToOneSlots.filter((s) => !s.bookedByUid),
     [oneToOneSlots]
+  );
+
+  const otherBookedSlots = useMemo(
+    () => oneToOneSlots.filter((s) => Boolean(s.bookedByUid) && s.bookedByUid !== user?.uid),
+    [oneToOneSlots, user?.uid]
+  );
+
+  const activeInviteSlot = useMemo(
+    () => oneToOneSlots.find((s) => s.id === activeInviteSlotId) || null,
+    [oneToOneSlots, activeInviteSlotId]
   );
 
   const voteStats = useMemo(() => {
@@ -185,10 +204,13 @@ export function MeetingsPage() {
     if (!user || !isAdmin) return;
     setSavingInfo(true);
     try {
+      const rawZoom = infoZoomLink.trim();
+      const normalizedZoom =
+        rawZoom && !/^https?:\/\//i.test(rawZoom) ? `https://${rawZoom}` : rawZoom;
       await setDoc(doc(db, 'weeklyMeetingInfo', 'current'), {
         confirmedSlot: infoSlot,
         customTimeLabel: infoCustomLabel.trim().slice(0, 160),
-        zoomLink: infoZoomLink.trim().slice(0, 500),
+        zoomLink: normalizedZoom.slice(0, 500),
         meetingDateLabel: (infoDateLabel.trim() || 'Every Sunday · Myanmar Time (MMT)').slice(
           0,
           120
@@ -447,6 +469,7 @@ export function MeetingsPage() {
         subtitle: `With Tr Hein · ${mySlot.durationMins} mins`,
         startIso: mySlot.dateTimeIso,
         targetTab: 'meetings',
+        zoomLink: normalizeExternalUrl(mySlot.zoomLink),
       });
       return;
     }
@@ -515,6 +538,23 @@ export function MeetingsPage() {
         busySlotId={busySlotId}
         onBookSlot={handleBookSlot}
         onCancelSlot={handleCancelSlot}
+        onManageSlot={isAdmin ? (slotId) => setActiveInviteSlotId(slotId) : undefined}
+        onOpenWeeklyRoom={(openEditor) => {
+          if (openEditor && isAdmin) {
+            openInfoEditor();
+          }
+          window.setTimeout(() => {
+            document
+              .getElementById('weekly-meeting-room')
+              ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }, 40);
+        }}
+        onOpenOneToOne={() => {
+          document
+            .getElementById('one-to-one-section')
+            ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }}
+        onNavigate={onNavigate}
       />
 
       {/* 1. ACADEMIC TEAM MEETING — WEEKLY WITH TR YAO (POLL) */}
@@ -789,7 +829,10 @@ export function MeetingsPage() {
       </section>
 
       {/* 2. WEEKLY MEETING ZOOM LINK, AGENDA TOPICS & LATEST TAKEAWAYS */}
-      <section className="bg-white dark:bg-[#1F1629] rounded-2xl border border-[#E5D9EC] dark:border-[#332442] p-5 sm:p-6 shadow-sm space-y-5">
+      <section
+        id="weekly-meeting-room"
+        className="scroll-mt-20 bg-white dark:bg-[#1F1629] rounded-2xl border border-[#E5D9EC] dark:border-[#332442] p-5 sm:p-6 shadow-sm space-y-5"
+      >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#F0E6F5] dark:border-[#2E203D] pb-4">
           <div className="space-y-1">
             <h2 className="text-lg font-bold text-[#1F122B] dark:text-[#F5EEF9] flex items-center gap-2">
@@ -883,7 +926,7 @@ export function MeetingsPage() {
             <div>
               <label className="block text-xs font-semibold mb-1">Weekly Meeting Zoom Link</label>
               <input
-                type="url"
+                type="text"
                 maxLength={500}
                 value={infoZoomLink}
                 onChange={(e) => setInfoZoomLink(e.target.value)}
@@ -1079,7 +1122,10 @@ export function MeetingsPage() {
       </section>
 
       {/* 3. BOOK YOUR 1-TO-1 WELCOME MEETING (WITH TR HEIN) */}
-      <section className="bg-white dark:bg-[#1F1629] rounded-2xl border border-[#E5D9EC] dark:border-[#332442] p-5 sm:p-6 shadow-sm space-y-4">
+      <section
+        id="one-to-one-section"
+        className="scroll-mt-20 bg-white dark:bg-[#1F1629] rounded-2xl border border-[#E5D9EC] dark:border-[#332442] p-5 sm:p-6 shadow-sm space-y-4"
+      >
         <div className="space-y-1">
           <h2 className="text-lg font-bold text-[#1F122B] dark:text-[#F5EEF9] flex items-center gap-2">
             <CalendarClock className="w-5 h-5 text-[#A8567F]" />
@@ -1093,10 +1139,10 @@ export function MeetingsPage() {
 
         {mySlot ? (
           <div className="rounded-2xl bg-[#F4EEF7] dark:bg-[#2A1D38] border border-[#E5D9EC] dark:border-[#3E2D52] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="space-y-1">
+            <div className="space-y-1.5 min-w-0">
               <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
                 <CalendarCheck className="w-4 h-4" />
-                Your booked 1-to-1 slot (also shown on Home &amp; My Month 1)
+                Your booked 1-to-1 slot (also shown on Home &amp; Calendar)
               </p>
               <h3 className="text-base font-bold text-[#1F122B] dark:text-[#F5EEF9]">
                 {mySlot.label}
@@ -1109,8 +1155,40 @@ export function MeetingsPage() {
                   Your note: {mySlot.notes}
                 </p>
               )}
+              {mySlot.inviteMessage && (
+                <p className="text-xs text-[#3B1050] dark:text-[#E8D5F5] bg-white/80 dark:bg-[#1F1629] border border-[#E5D9EC] dark:border-[#332442] rounded-xl px-3 py-2 leading-relaxed">
+                  <strong>Note from Tr Hein:</strong> {mySlot.inviteMessage}
+                </p>
+              )}
+              {!normalizeExternalUrl(mySlot.zoomLink) && (
+                <p className="text-[11px] text-[#7A6888] dark:text-[#9D8AAD]">
+                  Your Zoom link will appear right here and in your Calendar as soon as Tr Hein adds it.
+                </p>
+              )}
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {normalizeExternalUrl(mySlot.zoomLink) && (
+                <a
+                  href={normalizeExternalUrl(mySlot.zoomLink)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[42px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold whitespace-nowrap"
+                >
+                  <Video className="w-4 h-4" />
+                  Join Zoom Link
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              )}
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setActiveInviteSlotId(mySlot.id)}
+                  className="min-h-[42px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#A8567F] hover:bg-[#91446A] text-white text-xs font-bold whitespace-nowrap"
+                >
+                  <Link2 className="w-3.5 h-3.5" />
+                  Zoom &amp; Invite
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() =>
@@ -1121,7 +1199,7 @@ export function MeetingsPage() {
                     description: mySlot.notes
                       ? `1-to-1 welcome chat with Tr Hein.\nYour note: ${mySlot.notes}`
                       : '1-to-1 welcome chat with Tr Hein (YAO English Teacher Hub).',
-                    location: 'Zoom / Online',
+                    location: normalizeExternalUrl(mySlot.zoomLink) || 'Zoom / Online',
                   })
                 }
                 className="min-h-[42px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-[#1F1629] border border-[#E5D9EC] dark:border-[#332442] text-xs font-semibold text-[#3B1050] dark:text-[#E8D5F5] whitespace-nowrap"
@@ -1137,7 +1215,7 @@ export function MeetingsPage() {
                   description: mySlot.notes
                     ? `1-to-1 welcome chat with Tr Hein.\nYour note: ${mySlot.notes}`
                     : '1-to-1 welcome chat with Tr Hein (YAO English Teacher Hub).',
-                  location: 'Zoom / Online',
+                  location: normalizeExternalUrl(mySlot.zoomLink) || 'Zoom / Online',
                 })}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -1191,23 +1269,122 @@ export function MeetingsPage() {
                     <p className="text-xs text-[#5A4A66] dark:text-[#BBAAC9] mt-0.5 tabular-nums">
                       {formatLocalDateTime(slot.dateTimeIso)} · {slot.durationMins} mins
                     </p>
+                    {normalizeExternalUrl(slot.zoomLink) && (
+                      <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 mt-1 flex items-center gap-1">
+                        <Video className="w-3 h-3" />
+                        Zoom link ready after booking
+                      </p>
+                    )}
                   </div>
-                  {canInteract && (
-                    <button
-                      type="button"
-                      disabled={busySlotId === slot.id}
-                      onClick={() => handleBookSlot(slot.id)}
-                      className="min-h-[42px] px-4 py-2 rounded-xl bg-[#3B1050] hover:bg-[#4E1869] text-white text-xs font-semibold transition-colors disabled:opacity-50"
-                    >
-                      {busySlotId === slot.id ? 'Booking...' : 'Pick this slot'}
-                    </button>
-                  )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {canInteract && (
+                      <button
+                        type="button"
+                        disabled={busySlotId === slot.id}
+                        onClick={() => handleBookSlot(slot.id)}
+                        className="flex-1 min-h-[42px] px-4 py-2 rounded-xl bg-[#3B1050] hover:bg-[#4E1869] text-white text-xs font-semibold transition-colors disabled:opacity-50"
+                      >
+                        {busySlotId === slot.id ? 'Booking...' : 'Pick this slot'}
+                      </button>
+                    )}
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => setActiveInviteSlotId(slot.id)}
+                        className="min-h-[42px] inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-[#E5D9EC] dark:border-[#332442] bg-white dark:bg-[#1F1629] text-[#3B1050] dark:text-[#E8D5F5] text-xs font-semibold"
+                      >
+                        <Link2 className="w-3.5 h-3.5 text-[#A8567F]" />
+                        {slot.zoomLink ? 'Edit Zoom' : 'Set Zoom'}
+                      </button>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
           </div>
         )}
+
+        {/* Already Booked 1-to-1 Sessions (visible across all teacher accounts so everyone sees taken slots) */}
+        {otherBookedSlots.length > 0 && (
+          <div className="pt-4 border-t border-[#F0E6F5] dark:border-[#2E203D] space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-[#1F122B] dark:text-[#F5EEF9] flex items-center gap-1.5">
+                <CalendarCheck className="w-4 h-4 text-sky-600 dark:text-sky-400" />
+                Already Booked 1-to-1 Sessions ({otherBookedSlots.length})
+              </h3>
+              <span className="text-[11px] text-[#7A6888] dark:text-[#9D8AAD]">
+                {isAdmin
+                  ? 'Click "Zoom & Remind" to attach a Zoom link and alert the teacher on their Hub'
+                  : 'Shown so you can see which times are already reserved by teammates'}
+              </span>
+            </div>
+
+            <div className="grid sm:grid-cols-2 gap-3">
+              {otherBookedSlots.map((slot) => {
+                const slotZoom = isAdmin ? normalizeExternalUrl(slot.zoomLink) : undefined;
+                return (
+                  <div
+                    key={slot.id}
+                    className="p-4 rounded-xl border border-sky-200/80 dark:border-sky-900/60 bg-sky-50/50 dark:bg-sky-950/20 flex flex-col justify-between gap-3"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-100 dark:bg-sky-950/70 text-sky-900 dark:text-sky-200 border border-sky-300/60 dark:border-sky-800 text-[11px] font-bold">
+                          Booked · {slot.bookedByName}
+                        </span>
+                        <span className="text-[11px] font-semibold text-[#5A4A66] dark:text-[#BBAAC9] tabular-nums">
+                          {slot.durationMins} mins
+                        </span>
+                      </div>
+                      <p className="text-sm font-bold text-[#1F122B] dark:text-[#F5EEF9]">
+                        {slot.label}
+                      </p>
+                      <p className="text-xs text-[#5A4A66] dark:text-[#BBAAC9] tabular-nums">
+                        {formatLocalDateTime(slot.dateTimeIso)}
+                      </p>
+                      {isAdmin && slot.notes && (
+                        <p className="text-xs text-[#3B1050] dark:text-[#DFD0EC]">
+                          Teacher note: &ldquo;{slot.notes}&rdquo;
+                        </p>
+                      )}
+                    </div>
+
+                    {isAdmin && (
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        {slotZoom && (
+                          <a
+                            href={slotZoom}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="min-h-[36px] inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
+                          >
+                            <Video className="w-3.5 h-3.5" />
+                            Join Zoom
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setActiveInviteSlotId(slot.id)}
+                          className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#A8567F] hover:bg-[#91446A] text-white text-xs font-bold"
+                        >
+                          <BellRing className="w-3.5 h-3.5" />
+                          {slotZoom ? 'Remind & Invite' : 'Add Zoom & Remind'}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </section>
+
+      <OneToOneInviteModal
+        slot={activeInviteSlot}
+        onClose={() => setActiveInviteSlotId(null)}
+      />
     </div>
   );
 }

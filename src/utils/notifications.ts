@@ -5,7 +5,7 @@ import type { NavTab, NotificationAudience, NotificationCategory } from '../type
 interface CreateTeacherAlertArgs {
   actorUid: string;
   actorName: string;
-  category: Exclude<NotificationCategory, 'admin_notice'>;
+  category: Exclude<NotificationCategory, 'admin_notice' | 'meeting_reminder'>;
   title: string;
   message: string;
   targetTab?: NavTab;
@@ -63,4 +63,38 @@ export async function publishAdminNotice(args: PublishNoticeArgs): Promise<void>
     readByAdmin: true,
     createdAt: serverTimestamp(),
   });
+}
+
+interface SendDirectReminderArgs {
+  actorUid: string;
+  actorName: string;
+  targetUid: string;
+  title: string;
+  message: string;
+  actionUrl?: string;
+  targetTab?: NavTab;
+}
+
+/**
+ * Sends a direct real-time website reminder & Zoom invite to a specific teacher's
+ * account (chimes & pops up live in their Hub banner + Notification Center).
+ */
+export async function sendDirectMeetingReminder(args: SendDirectReminderArgs): Promise<void> {
+  const payload: Record<string, unknown> = {
+    audience: 'user' as NotificationAudience,
+    category: 'meeting_reminder' as NotificationCategory,
+    priority: 'important',
+    title: args.title.trim().slice(0, 160),
+    message: args.message.trim().slice(0, 600),
+    actorUid: args.actorUid,
+    actorName: (args.actorName || 'Tr Hein Tay Za').trim().slice(0, 120),
+    targetTab: (args.targetTab || 'meetings').slice(0, 40),
+    targetUid: args.targetUid.trim().slice(0, 128),
+    readByAdmin: true,
+    createdAt: serverTimestamp(),
+  };
+  if (args.actionUrl?.trim()) {
+    payload.actionUrl = args.actionUrl.trim().slice(0, 500);
+  }
+  await addDoc(collection(db, 'notifications'), payload);
 }

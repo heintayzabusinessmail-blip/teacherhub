@@ -280,6 +280,8 @@
         "bookedByUid": { "type": "string", "maxLength": 128 },
         "bookedByName": { "type": "string", "maxLength": 120 },
         "notes": { "type": "string", "maxLength": 300 },
+        "zoomLink": { "type": "string", "maxLength": 500 },
+        "inviteMessage": { "type": "string", "maxLength": 600 },
         "isSample": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
@@ -449,7 +451,7 @@
       "description": "Real-time notifications: teacher submission alerts for Owner/Admin and important notices from Admin for teachers and viewers.",
       "type": "object",
       "properties": {
-        "audience": { "type": "string", "enum": ["admin", "teachers", "all"] },
+        "audience": { "type": "string", "enum": ["admin", "teachers", "all", "user"] },
         "category": {
           "type": "string",
           "enum": [
@@ -462,7 +464,8 @@
             "lesson_plan_submitted",
             "faq_asked",
             "resource_suggested",
-            "admin_notice"
+            "admin_notice",
+            "meeting_reminder"
           ]
         },
         "priority": { "type": "string", "enum": ["normal", "important"] },
@@ -471,6 +474,8 @@
         "actorUid": { "type": "string", "maxLength": 128 },
         "actorName": { "type": "string", "maxLength": 120 },
         "targetTab": { "type": "string", "maxLength": 40 },
+        "targetUid": { "type": "string", "maxLength": 128 },
+        "actionUrl": { "type": "string", "maxLength": 500 },
         "readByAdmin": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time" }
       },

@@ -301,7 +301,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'dateTimeIso', 'durationMins', 'label', 'bookedByUid', 'bookedByName',
-          'notes', 'isSample', 'createdAt', 'updatedAt'
+          'notes', 'zoomLink', 'inviteMessage', 'isSample', 'createdAt', 'updatedAt'
         ])
         && isValidString(data.dateTimeIso, 1, 60)
         && data.durationMins is number && data.durationMins >= 5 && data.durationMins <= 120
@@ -309,6 +309,8 @@ service cloud.firestore {
         && isValidString(data.bookedByUid, 0, 128)
         && isValidString(data.bookedByName, 0, 120)
         && isValidString(data.notes, 0, 300)
+        && (!('zoomLink' in data) || isValidString(data.zoomLink, 0, 500))
+        && (!('inviteMessage' in data) || isValidString(data.inviteMessage, 0, 600))
         && data.isSample is bool
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -428,13 +430,15 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'audience', 'category', 'priority', 'title', 'message',
-          'actorUid', 'actorName', 'targetTab', 'readByAdmin', 'createdAt'
+          'actorUid', 'actorName', 'targetTab', 'targetUid', 'actionUrl',
+          'readByAdmin', 'createdAt'
         ])
-        && data.audience in ['admin', 'teachers', 'all']
+        && data.audience in ['admin', 'teachers', 'all', 'user']
         && data.category in [
           'survey_submitted', 'meeting_booked', 'meeting_cancelled',
           'weekly_feedback', 'weekly_meeting_vote', 'meeting_agenda',
-          'lesson_plan_submitted', 'faq_asked', 'resource_suggested', 'admin_notice'
+          'lesson_plan_submitted', 'faq_asked', 'resource_suggested',
+          'admin_notice', 'meeting_reminder'
         ]
         && data.priority in ['normal', 'important']
         && isValidString(data.title, 1, 160)
@@ -442,6 +446,9 @@ service cloud.firestore {
         && isValidId(data.actorUid)
         && isValidString(data.actorName, 1, 120)
         && isValidString(data.targetTab, 0, 40)
+        && (!('targetUid' in data) || isValidString(data.targetUid, 0, 128))
+        && (data.audience != 'user' || ('targetUid' in data && isValidId(data.targetUid)))
+        && (!('actionUrl' in data) || isValidString(data.actionUrl, 0, 500))
         && data.readByAdmin is bool
         && data.createdAt is timestamp;
     }
@@ -1045,15 +1052,17 @@ service cloud.firestore {
         && (isAdmin() || existing().teacherUid == request.auth.uid);
     }
 
-    // 17. Hub Notifications (Teacher submission alerts for Admins + Important Notices from Admin)
+    // 17. Hub Notifications (Teacher submission alerts for Admins + Important Notices & Personal Reminders from Admin)
     match /notifications/{notifId} {
       allow get: if isValidId(notifId) && (
         isAdmin()
         || (isInteractiveUser() && existing().audience in ['all', 'teachers'])
+        || (isInteractiveUser() && existing().audience == 'user' && existing().targetUid == request.auth.uid)
         || (isAllowedUser() && existing().audience == 'all')
       );
       allow list: if isAdmin()
         || (isInteractiveUser() && resource.data.audience == 'teachers')
+        || (isInteractiveUser() && resource.data.audience == 'user' && resource.data.targetUid == request.auth.uid)
         || (isAllowedUser() && resource.data.audience == 'all');
       allow create: if isInteractiveUser() && isValidId(notifId)
         && isValidNotification(incoming())

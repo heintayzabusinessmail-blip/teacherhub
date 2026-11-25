@@ -5,19 +5,21 @@ import {
   CheckCircle2,
   Download,
   Edit3,
+  ExternalLink,
   GraduationCap,
   HeartHandshake,
   MessageCircle,
   Pin,
   Sparkles,
   Users,
+  Video,
 } from 'lucide-react';
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { useHub } from '../context/HubContext';
 import { PAGE_SUMMARIES } from '../content/planContent';
 import { PageHeader } from '../components/PageHeader';
-import { downloadIcsEvent, formatLocalDateTime } from '../utils/helpers';
+import { downloadIcsEvent, formatLocalDateTime, normalizeExternalUrl } from '../utils/helpers';
 import type { NavTab } from '../types';
 
 interface HomePageProps {
@@ -366,13 +368,27 @@ export function HomePage({ onNavigate }: HomePageProps) {
               )}
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => onNavigate('meetings')}
-                className="min-h-[40px] inline-flex items-center gap-1.5 text-sm font-semibold text-[#3B1050] dark:text-[#E2B8D0] hover:underline"
-              >
-                {mySlot ? 'Manage my slot' : 'Pick a 1-to-1 slot'} <ArrowRight className="w-4 h-4" />
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                {mySlot && normalizeExternalUrl(mySlot.zoomLink) && (
+                  <a
+                    href={normalizeExternalUrl(mySlot.zoomLink)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
+                  >
+                    <Video className="w-3.5 h-3.5" />
+                    Join Zoom
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onNavigate('meetings')}
+                  className="min-h-[40px] inline-flex items-center gap-1.5 text-sm font-semibold text-[#3B1050] dark:text-[#E2B8D0] hover:underline"
+                >
+                  {mySlot ? 'Manage my slot' : 'Pick a 1-to-1 slot'} <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
               {mySlot && (
                 <button
                   type="button"
@@ -384,7 +400,7 @@ export function HomePage({ onNavigate }: HomePageProps) {
                       description: mySlot.notes
                         ? `1-to-1 welcome chat with Tr Hein.\nYour note: ${mySlot.notes}`
                         : '1-to-1 welcome chat with Tr Hein.',
-                      location: 'Zoom / Online',
+                      location: normalizeExternalUrl(mySlot.zoomLink) || 'Zoom / Online',
                     })
                   }
                   className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#E5D9EC] dark:border-[#332442] text-xs font-semibold text-[#3B1050] dark:text-[#E8D5F5] hover:bg-[#FAF7FC] dark:hover:bg-[#2A1D38]"

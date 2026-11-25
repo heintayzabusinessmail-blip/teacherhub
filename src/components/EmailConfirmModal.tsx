@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Copy, ExternalLink, Mail, X } from 'lucide-react';
+import { getGmailComposeUrl } from '../utils/helpers';
 
 export interface PendingEmailDraft {
   heading: string;
@@ -15,9 +16,8 @@ interface EmailConfirmModalProps {
 }
 
 /**
- * Lightweight zero-API modal that lets the user optionally open their default
- * email app (Gmail, Apple Mail, Outlook) with recipients, subject, and body
- * pre-filled — no OAuth popups or Google verification required.
+ * Lightweight zero-OAuth modal that lets the user optionally open Gmail Web or
+ * their default email app with recipients, subject, and body pre-filled.
  */
 export function EmailConfirmModal({ draft, onClose }: EmailConfirmModalProps) {
   const [copied, setCopied] = useState(false);
@@ -29,6 +29,11 @@ export function EmailConfirmModal({ draft, onClose }: EmailConfirmModalProps) {
   if (!draft) return null;
 
   const mailtoHref = `mailto:${encodeURIComponent(draft.recipients.join(','))}?subject=${encodeURIComponent(draft.subject)}&body=${encodeURIComponent(draft.bodyText)}`;
+  const gmailHref = getGmailComposeUrl({
+    to: draft.recipients,
+    subject: draft.subject,
+    body: draft.bodyText,
+  });
 
   const handleCopy = () => {
     const fullText = `To: ${draft.recipients.join(', ')}\nSubject: ${draft.subject}\n\n${draft.bodyText}`;
@@ -122,14 +127,26 @@ export function EmailConfirmModal({ draft, onClose }: EmailConfirmModalProps) {
               {copied ? 'Copied' : 'Copy text'}
             </button>
             {draft.recipients.length > 0 && (
-              <a
-                href={mailtoHref}
-                onClick={onClose}
-                className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#3B1050] hover:bg-[#4E1869] text-white text-xs font-semibold"
-              >
-                <ExternalLink className="w-3.5 h-3.5" />
-                Open in Email App
-              </a>
+              <>
+                <a
+                  href={gmailHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={onClose}
+                  className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#3B1050] hover:bg-[#4E1869] text-white text-xs font-semibold"
+                >
+                  <Mail className="w-3.5 h-3.5" />
+                  Open in Gmail
+                </a>
+                <a
+                  href={mailtoHref}
+                  onClick={onClose}
+                  className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#A8567F]/40 bg-[#FAF7FC] dark:bg-[#2A1D38] text-[#3B1050] dark:text-[#E8D5F5] text-xs font-semibold"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  Email App
+                </a>
+              </>
             )}
           </div>
         </div>

@@ -3,6 +3,7 @@ import {
   Activity,
   AlertTriangle,
   BarChart3,
+  BellRing,
   CalendarPlus,
   CheckCircle2,
   Database,
@@ -12,6 +13,7 @@ import {
   FolderOpen,
   GraduationCap,
   HelpCircle,
+  Link2,
   MessageSquare,
   Plus,
   Shield,
@@ -20,6 +22,7 @@ import {
   UserCheck,
   UserPlus,
   Users,
+  Video,
 } from 'lucide-react';
 import {
   addDoc,
@@ -40,6 +43,7 @@ import {
 import { useHub } from '../context/HubContext';
 import { ADMIN_TARGETS, PAGE_SUMMARIES } from '../content/planContent';
 import { PageHeader } from '../components/PageHeader';
+import { OneToOneInviteModal } from '../components/OneToOneInviteModal';
 import {
   formatLocalDateTime,
   formatRelativeLastSeen,
@@ -47,6 +51,7 @@ import {
   isoToMyanmarInput,
   MYANMAR_TIME_LABEL,
   myanmarInputToIso,
+  normalizeExternalUrl,
 } from '../utils/helpers';
 import { downloadMonth1ReportPdf } from '../utils/pdfExport';
 import { clearAllSampleData, seedFictionalSampleData } from '../utils/seedData';
@@ -64,7 +69,7 @@ const TAB_LABELS: Record<string, string> = {
   home: 'Home',
   plan: 'About & Plan',
   roadmap: '6-Month Roadmap',
-  guide: 'How to Use Hub',
+  guide: 'How to Use Website',
   meetings: 'Meetings',
   team: 'Meet the Team',
   resources: 'Resource Library',
@@ -139,7 +144,9 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
     isoToMyanmarInput(new Date(Date.now() + 2 * 86400000))
   );
   const [slotDuration, setSlotDuration] = useState(20);
+  const [slotZoomLink, setSlotZoomLink] = useState('');
   const [savingSlot, setSavingSlot] = useState(false);
+  const [activeInviteSlotId, setActiveInviteSlotId] = useState<string | null>(null);
 
   // Observation form (Myanmar Time · MMT)
   const [obsEmail, setObsEmail] = useState('');
@@ -331,6 +338,7 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
     setSavingSlot(true);
     try {
       const now = serverTimestamp();
+      const cleanZoom = (normalizeExternalUrl(slotZoomLink) || '').slice(0, 500);
       await addDoc(collection(db, 'oneToOneSlots'), {
         dateTimeIso: myanmarInputToIso(slotDateTime),
         durationMins: Math.max(10, Math.min(90, Number(slotDuration) || 20)),
@@ -338,10 +346,13 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
         bookedByUid: '',
         bookedByName: '',
         notes: '',
+        zoomLink: cleanZoom,
+        inviteMessage: '',
         isSample: false,
         createdAt: now,
         updatedAt: now,
       });
+      setSlotZoomLink('');
     } catch (err) {
       handleFirestoreError(err, OperationType.CREATE, 'oneToOneSlots');
     } finally {
@@ -1558,42 +1569,94 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
               <Plus className="w-4 h-4" />
               Add slot
             </button>
+            <input
+              type="text"
+              maxLength={500}
+              value={slotZoomLink}
+              onChange={(e) => setSlotZoomLink(e.target.value)}
+              placeholder="Optional Zoom link for this 1-to-1 slot (https://zoom.us/j/...)"
+              className="sm:col-span-12 min-h-[42px] px-3.5 py-2 rounded-xl border border-[#E5D9EC] dark:border-[#332442] bg-[#FAF7FC] dark:bg-[#140D1A] text-xs"
+            />
           </form>
 
           <div className="space-y-2.5">
-            {oneToOneSlots.map((slot) => (
-              <div
-                key={slot.id}
-                className="p-4 rounded-xl bg-[#FAF7FC] dark:bg-[#160F1F] border border-[#E5D9EC] dark:border-[#332442] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-              >
-                <div>
-                  <p className="text-sm font-bold">{slot.label}</p>
-                  <p className="text-xs text-[#5A4A66] dark:text-[#BBAAC9] tabular-nums">
-                    {formatLocalDateTime(slot.dateTimeIso)} · {slot.durationMins} mins ·{' '}
-                    {slot.bookedByName ? (
-                      <strong className="text-emerald-700 dark:text-emerald-400">
-                        Booked by {slot.bookedByName}
-                      </strong>
-                    ) : (
-                      'Open'
-                    )}
-                  </p>
-                  {slot.notes && (
-                    <p className="text-xs text-[#5A4A66] dark:text-[#C5B4D4] mt-0.5">
-                      Teacher note: {slot.notes}
-                    </p>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => deleteDoc(doc(db, 'oneToOneSlots', slot.id))}
-                  className="text-xs font-semibold text-red-600 dark:text-red-400 hover:underline self-start sm:self-center"
+            {oneToOneSlots.map((slot) => {
+              const slotZoom = normalizeExternalUrl(slot.zoomLink);
+              return (
+                <div
+                  key={slot.id}
+                  className="p-4 rounded-xl bg-[#FAF7FC] dark:bg-[#160F1F] border border-[#E5D9EC] dark:border-[#332442] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
-                  Delete
-                </button>
-              </div>
-            ))}
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="text-sm font-bold">{slot.label}</p>
+                    <p className="text-xs text-[#5A4A66] dark:text-[#BBAAC9] tabular-nums">
+                      {formatLocalDateTime(slot.dateTimeIso)} · {slot.durationMins} mins ·{' '}
+                      {slot.bookedByName ? (
+                        <strong className="text-emerald-700 dark:text-emerald-400">
+                          Booked by {slot.bookedByName}
+                        </strong>
+                      ) : (
+                        'Open'
+                      )}
+                    </p>
+                    {slot.notes && (
+                      <p className="text-xs text-[#5A4A66] dark:text-[#C5B4D4]">
+                        Teacher note: {slot.notes}
+                      </p>
+                    )}
+                    {slotZoom && (
+                      <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 flex items-center gap-1 truncate">
+                        <Video className="w-3 h-3 shrink-0" />
+                        Zoom link saved
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {slotZoom && (
+                      <a
+                        href={slotZoom}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
+                      >
+                        <Video className="w-3.5 h-3.5" />
+                        Join
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setActiveInviteSlotId(slot.id)}
+                      className="min-h-[34px] inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-[#A8567F] hover:bg-[#91446A] text-white text-xs font-bold"
+                    >
+                      {slot.bookedByUid ? (
+                        <>
+                          <BellRing className="w-3.5 h-3.5" />
+                          {slotZoom ? 'Remind & Invite' : 'Zoom & Remind'}
+                        </>
+                      ) : (
+                        <>
+                          <Link2 className="w-3.5 h-3.5" />
+                          {slotZoom ? 'Edit Zoom' : 'Set Zoom'}
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => deleteDoc(doc(db, 'oneToOneSlots', slot.id))}
+                      className="min-h-[34px] px-2.5 py-1 text-xs font-semibold text-red-600 dark:text-red-400 hover:underline"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
           </div>
+          <OneToOneInviteModal
+            slot={oneToOneSlots.find((s) => s.id === activeInviteSlotId) || null}
+            onClose={() => setActiveInviteSlotId(null)}
+          />
         </section>
       )}
 

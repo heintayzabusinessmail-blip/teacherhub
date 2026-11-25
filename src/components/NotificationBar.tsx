@@ -5,11 +5,13 @@ import {
   BellRing,
   Check,
   CheckCheck,
+  ExternalLink,
   Mail,
   Megaphone,
   Plus,
   Send,
   Trash2,
+  Video,
   Volume2,
   VolumeX,
   X,
@@ -17,7 +19,7 @@ import {
 import { deleteDoc, doc, updateDoc } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { useHub } from '../context/HubContext';
-import { formatLocalDateTime } from '../utils/helpers';
+import { formatLocalDateTime, normalizeExternalUrl } from '../utils/helpers';
 import { publishAdminNotice } from '../utils/notifications';
 import {
   ensureNotificationAudioUnlocked,
@@ -106,7 +108,10 @@ export function NotificationBar({ onSelectTab }: NotificationBarProps) {
   );
 
   const publicNotices = useMemo(
-    () => notifications.filter((n) => n.audience === 'all' || n.audience === 'teachers'),
+    () =>
+      notifications.filter(
+        (n) => n.audience === 'all' || n.audience === 'teachers' || n.audience === 'user'
+      ),
     [notifications]
   );
 
@@ -332,7 +337,11 @@ export function NotificationBar({ onSelectTab }: NotificationBarProps) {
               </div>
               <div className="min-w-0 space-y-1">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-[#F6CBE0]">
-                  {isAdmin ? 'New Teacher Alert' : 'Important Notice from Admin'}
+                  {isAdmin
+                    ? 'New Teacher Alert'
+                    : liveToast.audience === 'user'
+                      ? 'Personal Meeting Reminder from Admin'
+                      : 'Important Notice from Admin'}
                 </p>
                 <p className="text-base font-bold leading-snug text-white">
                   {liveToast.title}
@@ -355,6 +364,18 @@ export function NotificationBar({ onSelectTab }: NotificationBarProps) {
             </button>
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2">
+            {normalizeExternalUrl(liveToast.actionUrl) && (
+              <a
+                href={normalizeExternalUrl(liveToast.actionUrl)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-[38px] inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold"
+              >
+                <Video className="w-3.5 h-3.5" />
+                Join Zoom Link
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            )}
             {liveToast.targetTab && (
               <button
                 type="button"
@@ -560,9 +581,11 @@ export function NotificationBar({ onSelectTab }: NotificationBarProps) {
                     }`}
                   >
                     {latestImportantNotice
-                      ? latestImportantNotice.priority === 'important'
-                        ? 'Important Notice from Admin'
-                        : 'Notice from Admin'
+                      ? latestImportantNotice.audience === 'user'
+                        ? 'Personal Meeting Reminder from Admin'
+                        : latestImportantNotice.priority === 'important'
+                          ? 'Important Notice from Admin'
+                          : 'Notice from Admin'
                       : 'Notices from Admin'}
                   </span>
                   {unreadNoticesForUser.length > 0 && (
@@ -626,6 +649,18 @@ export function NotificationBar({ onSelectTab }: NotificationBarProps) {
                 {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
                 {soundEnabled ? 'Sound On' : 'Muted'}
               </button>
+              {normalizeExternalUrl(latestImportantNotice?.actionUrl) && (
+                <a
+                  href={normalizeExternalUrl(latestImportantNotice?.actionUrl)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold whitespace-nowrap"
+                >
+                  <Video className="w-4 h-4" />
+                  Join Zoom Link
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              )}
               {latestImportantNotice?.targetTab && (
                 <button
                   type="button"
@@ -965,9 +1000,18 @@ export function NotificationBar({ onSelectTab }: NotificationBarProps) {
                                       NEW
                                     </span>
                                   )}
+                                  {n.audience === 'user' && (
+                                    <span className="px-1.5 py-0.5 rounded bg-emerald-600 text-white font-bold">
+                                      DIRECT REMINDER
+                                    </span>
+                                  )}
                                   {isAdmin && (
                                     <span className="text-[#7A6888] dark:text-[#9D8AAD]">
-                                      {n.audience === 'all' ? 'Everyone' : 'Teachers only'}
+                                      {n.audience === 'all'
+                                        ? 'Everyone'
+                                        : n.audience === 'user'
+                                          ? 'Direct to teacher'
+                                          : 'Teachers only'}
                                     </span>
                                   )}
                                   <span className="text-[#7A6888] dark:text-[#9D8AAD]">
@@ -995,6 +1039,18 @@ export function NotificationBar({ onSelectTab }: NotificationBarProps) {
                             </div>
 
                             <div className="flex flex-wrap items-center gap-2 pt-1">
+                              {normalizeExternalUrl(n.actionUrl) && (
+                                <a
+                                  href={normalizeExternalUrl(n.actionUrl)}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
+                                >
+                                  <Video className="w-3.5 h-3.5" />
+                                  Join Zoom Link
+                                  <ExternalLink className="w-3 h-3" />
+                                </a>
+                              )}
                               {n.targetTab && (
                                 <button
                                   type="button"

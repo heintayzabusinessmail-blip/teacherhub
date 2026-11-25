@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { LogOut, Moon, ShieldAlert, Sun } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { AlertCircle, LogOut, Moon, RefreshCw, ShieldAlert, Sun, Wifi } from 'lucide-react';
 import { BRAND } from '../content/planContent';
 import { signInWithGooglePopup, signOutUser } from '../firebase';
 import { useHub } from '../context/HubContext';
@@ -8,23 +8,44 @@ export function AuthGate() {
   const { user, isAllowed, darkMode, toggleDarkMode } = useHub();
 
   const [busy, setBusy] = useState(false);
+  const [slowHint, setSlowHint] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+
+  useEffect(() => {
+    if (!busy) {
+      setSlowHint(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setSlowHint(true), 6000);
+    return () => window.clearTimeout(timer);
+  }, [busy]);
 
   const handleGoogleSignIn = async () => {
     setErrorMsg('');
+    setSlowHint(false);
     setBusy(true);
     try {
       await signInWithGooglePopup();
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Sign-in could not finish.';
       if (msg.includes('popup-closed-by-user')) {
-        setErrorMsg('Sign-in popup was closed. Please try again.');
+        setErrorMsg(
+          'Sign-in popup was closed. If the popup showed "This site can\'t be reached" or timed out, turn on a VPN (e.g. 1.1.1.1 / WARP) or switch to mobile data and try again.'
+        );
+      } else if (msg.includes('popup-blocked')) {
+        setErrorMsg(
+          'Your browser blocked the Google sign-in popup. Please allow popups for this site in your browser address bar, then click Sign in with Google again.'
+        );
+      } else if (msg.includes('network-request-failed')) {
+        setErrorMsg(
+          'Network connection to Google / Firebase timed out. Please turn on a VPN (such as 1.1.1.1 WARP) or try mobile data, then click Sign in with Google again.'
+        );
       } else if (msg.includes('unauthorized-domain')) {
         const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
         setErrorMsg(
           `This website domain (${host}) is not authorized in Firebase yet. In Firebase Console → Authentication → Settings → Authorized domains, click "Add domain" and add: ${host}`
         );
-      } else {
+      } else if (!msg.includes('cancelled-popup-request')) {
         setErrorMsg(msg);
       }
     } finally {
@@ -133,7 +154,7 @@ export function AuthGate() {
         </section>
 
         {/* Right sign-in panel */}
-        <section className="lg:col-span-5 bg-white dark:bg-[#1F1629] rounded-2xl border border-[#E5D9EC] dark:border-[#332442] p-6 sm:p-8 shadow-sm flex flex-col justify-center space-y-6">
+        <section className="lg:col-span-5 bg-white dark:bg-[#1F1629] rounded-2xl border border-[#E5D9EC] dark:border-[#332442] p-6 sm:p-8 shadow-sm flex flex-col justify-center space-y-5">
           <div className="space-y-1.5">
             <h2 className="text-xl font-bold text-[#1F122B] dark:text-[#F5EEF9]">Sign In</h2>
             <p className="text-sm text-[#5A4A66] dark:text-[#BBAAC9]">
@@ -144,9 +165,36 @@ export function AuthGate() {
           {errorMsg && (
             <div
               role="alert"
-              className="p-3.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-sm text-red-800 dark:text-red-200"
+              className="p-3.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs sm:text-sm text-red-800 dark:text-red-200 flex items-start gap-2.5"
             >
-              {errorMsg}
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{errorMsg}</span>
+            </div>
+          )}
+
+          {slowHint && busy && (
+            <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-300/80 dark:border-amber-800 text-xs text-amber-950 dark:text-amber-100 space-y-2">
+              <p className="font-bold flex items-center gap-1.5">
+                <Wifi className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                Popup taking too long or showing &ldquo;This site can&apos;t be reached&rdquo;?
+              </p>
+              <p className="leading-relaxed">
+                Some Myanmar internet providers block Google/Firebase login pages (
+                <span className="font-mono">firebaseapp.com</span>). Turn on a{' '}
+                <strong>VPN (such as 1.1.1.1 WARP)</strong> or switch Wi-Fi/mobile data, close the
+                blank popup, and try again.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setBusy(false);
+                  setSlowHint(false);
+                }}
+                className="min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                Reset &amp; try again
+              </button>
             </div>
           )}
 
@@ -165,6 +213,18 @@ export function AuthGate() {
               </svg>
               {busy ? 'Opening Google...' : 'Sign in with Google'}
             </button>
+
+            <div className="rounded-xl bg-[#FAF7FC] dark:bg-[#160F1F] border border-[#E5D9EC] dark:border-[#332442] p-3 text-[11px] text-[#5A4A66] dark:text-[#BBAAC9] space-y-1">
+              <p className="font-bold text-[#3B1050] dark:text-[#E8D5F5] flex items-center gap-1.5">
+                <Wifi className="w-3.5 h-3.5 text-[#A8567F]" />
+                Trouble signing in from Myanmar?
+              </p>
+              <p className="leading-relaxed">
+                Open this link directly in <strong>Chrome or Safari</strong> (not inside Telegram/Messenger)
+                and turn on a <strong>VPN (e.g., 1.1.1.1 WARP)</strong> if Google login says{' '}
+                <em>&ldquo;This site can&apos;t be reached&rdquo;</em>.
+              </p>
+            </div>
 
             <p className="text-xs text-[#5A4A66] dark:text-[#BBAAC9] leading-relaxed">
               Anyone signing in with Gmail gets view-only access. Teachers added by Tr Hein can

@@ -574,9 +574,10 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
     } else if (canInteract) {
       let allAudience: HubNotification[] = [];
       let teachersAudience: HubNotification[] = [];
+      let personalAudience: HubNotification[] = [];
       const mergeNotifs = () => {
         const map = new Map<string, HubNotification>();
-        [...allAudience, ...teachersAudience].forEach((n) => map.set(n.id, n));
+        [...allAudience, ...teachersAudience, ...personalAudience].forEach((n) => map.set(n.id, n));
         const list = Array.from(map.values());
         list.sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0));
         setNotifications(list);
@@ -599,6 +600,20 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
             mergeNotifs();
           },
           (err) => reportSnapshotError(err, OperationType.LIST, 'notifications/teachers')
+        )
+      );
+      unsubs.push(
+        onSnapshot(
+          query(
+            collection(db, 'notifications'),
+            where('audience', '==', 'user'),
+            where('targetUid', '==', uid)
+          ),
+          (snap) => {
+            personalAudience = snap.docs.map((d) => ({ ...(d.data() as HubNotification), id: d.id }));
+            mergeNotifs();
+          },
+          (err) => reportSnapshotError(err, OperationType.LIST, 'notifications/personal')
         )
       );
     } else {

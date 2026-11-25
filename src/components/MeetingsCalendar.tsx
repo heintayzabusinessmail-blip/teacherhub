@@ -1,5 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import {
+  ArrowDownRight,
+  ArrowRight,
+  BellRing,
   Calendar,
   CalendarCheck,
   CalendarPlus,
@@ -9,6 +12,7 @@ import {
   Download,
   ExternalLink,
   GraduationCap,
+  Link2,
   Search,
   Users,
   Video,
@@ -22,10 +26,12 @@ import {
   getMyanmarDateParts,
   MYANMAR_TIME_LABEL,
   myanmarYmdHmToIso,
+  normalizeExternalUrl,
   toDateKey,
 } from '../utils/helpers';
 import type {
   MeetingAgendaItem,
+  NavTab,
   ObservationDoc,
   OneToOneSlot,
   TrainingSession,
@@ -47,6 +53,10 @@ interface MeetingsCalendarProps {
   busySlotId: string | null;
   onBookSlot: (slotId: string) => void;
   onCancelSlot: (slotId: string) => void;
+  onManageSlot?: (slotId: string) => void;
+  onOpenWeeklyRoom?: (openEditor?: boolean) => void;
+  onOpenOneToOne?: () => void;
+  onNavigate?: (tab: NavTab) => void;
 }
 
 type CalendarKind =
@@ -70,6 +80,7 @@ interface CalendarSession {
   subtitle: string;
   badge: string;
   zoomLink?: string;
+  inviteMessage?: string;
   slotId?: string;
   isMine: boolean;
   searchText: string;
@@ -139,6 +150,10 @@ export function MeetingsCalendar({
   busySlotId,
   onBookSlot,
   onCancelSlot,
+  onManageSlot,
+  onOpenWeeklyRoom,
+  onOpenOneToOne,
+  onNavigate,
 }: MeetingsCalendarProps) {
   const todayParts = useMemo(() => getMyanmarDateParts(new Date()), []);
   const todayKey = useMemo(
@@ -225,7 +240,7 @@ export function MeetingsCalendar({
           title: weeklyTitle,
           subtitle: weeklySubtitle,
           badge: weeklyBadge,
-          zoomLink: weeklyMeetingInfo?.zoomLink?.trim() || undefined,
+          zoomLink: normalizeExternalUrl(weeklyMeetingInfo?.zoomLink),
           isMine: true,
           searchText: [
             weeklyTitle,
@@ -241,7 +256,7 @@ export function MeetingsCalendar({
       }
     }
 
-    // 2. One-to-One Slots
+    // 2. One-to-One Slots (visible to all teachers & admins so everyone sees already-booked times)
     for (const slot of oneToOneSlots) {
       if (!slot.dateTimeIso) continue;
       const parts = getMyanmarDateParts(slot.dateTimeIso);
@@ -249,15 +264,16 @@ export function MeetingsCalendar({
       const dKey = toDateKey(parts.year, parts.month, parts.day);
       const isMine = Boolean(myUid && slot.bookedByUid === myUid);
       const isOpen = !slot.bookedByUid;
-
-      if (!isMine && !isOpen && !isAdmin) continue;
+      const canSeePrivateSlotInfo = isMine || isAdmin;
 
       const slotTitle = slot.label || '1-to-1 Welcome Meeting';
       const slotSubtitle = isMine
         ? `Booked by You · ${slot.durationMins} mins${slot.notes ? ` · "${slot.notes}"` : ''}`
         : isOpen
           ? `Available 1-to-1 slot · ${slot.durationMins} mins with Tr Hein`
-          : `Booked by ${slot.bookedByName} · ${slot.durationMins} mins${slot.notes ? ` · "${slot.notes}"` : ''}`;
+          : isAdmin
+            ? `Booked by ${slot.bookedByName} · ${slot.durationMins} mins${slot.notes ? ` · "${slot.notes}"` : ''}`
+            : `Already booked by ${slot.bookedByName} · ${slot.durationMins} mins`;
       const slotBadge = isMine
         ? 'Your 1-to-1'
         : isOpen
@@ -274,6 +290,8 @@ export function MeetingsCalendar({
         title: slotTitle,
         subtitle: slotSubtitle,
         badge: slotBadge,
+        zoomLink: canSeePrivateSlotInfo ? normalizeExternalUrl(slot.zoomLink) : undefined,
+        inviteMessage: canSeePrivateSlotInfo ? slot.inviteMessage?.trim() || undefined : undefined,
         slotId: slot.id,
         isMine,
         searchText: [
@@ -281,7 +299,7 @@ export function MeetingsCalendar({
           slotSubtitle,
           slotBadge,
           slot.bookedByName || '',
-          slot.notes || '',
+          canSeePrivateSlotInfo ? slot.notes || '' : '',
           '1-to-1',
         ]
           .join(' ')
@@ -308,7 +326,7 @@ export function MeetingsCalendar({
         title: session.title,
         subtitle: trainingSubtitle,
         badge: trainingBadge,
-        zoomLink: session.zoomLink?.trim() || undefined,
+        zoomLink: normalizeExternalUrl(session.zoomLink),
         isMine: true,
         searchText: [
           session.title,
@@ -579,6 +597,10 @@ export function MeetingsCalendar({
             My 1-to-1
           </span>
           <span className="inline-flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-sky-600" />
+            Booked (Other)
+          </span>
+          <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-[#A8567F]" />
             Open 1-to-1
           </span>
@@ -787,113 +809,269 @@ export function MeetingsCalendar({
             </div>
           ) : (
             <div className="space-y-3">
-              {selectedDaySessions.map((ev) => (
-                <div
-                  key={ev.id}
-                  className="p-3.5 rounded-xl bg-white dark:bg-[#1F1629] border border-[#E5D9EC] dark:border-[#332442] space-y-2.5"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <span
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold ${getKindChipClass(
-                        ev.kind
-                      )}`}
-                    >
-                      {ev.kind === 'weekly_team' && <Users className="w-3 h-3" />}
-                      {ev.kind === 'training' && <GraduationCap className="w-3 h-3" />}
-                      {(ev.kind === 'one_to_one_mine' ||
-                        ev.kind === 'one_to_one_open' ||
-                        ev.kind === 'one_to_one_other') && <CalendarCheck className="w-3 h-3" />}
-                      {ev.badge}
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#3B1050] dark:text-[#E2B8D0] tabular-nums">
-                      <Clock className="w-3 h-3 text-[#A8567F]" />
-                      {ev.timeLabel}
-                    </span>
-                  </div>
+              {selectedDaySessions.map((ev) => {
+                const handleCardPrimaryAction = () => {
+                  if (ev.kind === 'weekly_team') {
+                    onOpenWeeklyRoom?.(isAdmin && !ev.zoomLink);
+                  } else if (ev.kind === 'training') {
+                    onNavigate?.('training');
+                  } else if (ev.kind === 'observation') {
+                    if (isAdmin) {
+                      onNavigate?.('admin');
+                    } else {
+                      onOpenOneToOne?.();
+                    }
+                  } else if (isAdmin && ev.slotId && onManageSlot) {
+                    onManageSlot(ev.slotId);
+                  } else {
+                    onOpenOneToOne?.();
+                  }
+                };
 
-                  <div>
-                    <p className="text-sm font-bold text-[#1F122B] dark:text-[#F5EEF9]">
-                      {ev.title}
-                    </p>
-                    <p className="text-xs text-[#5A4A66] dark:text-[#BBAAC9] mt-0.5">
-                      {ev.subtitle}
-                    </p>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                    {ev.zoomLink && (
+                return (
+                  <div
+                    key={ev.id}
+                    className="p-3.5 rounded-xl bg-white dark:bg-[#1F1629] border border-[#E5D9EC] dark:border-[#332442] hover:border-[#A8567F] hover:shadow-xs transition-all space-y-2.5"
+                  >
+                    {ev.zoomLink ? (
                       <a
                         href={ev.zoomLink}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="min-h-[32px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold"
+                        className="block group space-y-2 focus:outline-none"
+                        title="Click to open meeting Zoom link"
                       >
-                        <Video className="w-3 h-3" />
-                        Join Zoom
-                        <ExternalLink className="w-3 h-3" />
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold ${getKindChipClass(
+                              ev.kind
+                            )}`}
+                          >
+                            {ev.kind === 'weekly_team' && <Users className="w-3 h-3" />}
+                            {ev.kind === 'training' && <GraduationCap className="w-3 h-3" />}
+                            {(ev.kind === 'one_to_one_mine' ||
+                              ev.kind === 'one_to_one_open' ||
+                              ev.kind === 'one_to_one_other') && (
+                              <CalendarCheck className="w-3 h-3" />
+                            )}
+                            {ev.badge}
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#3B1050] dark:text-[#E2B8D0] tabular-nums">
+                            <Clock className="w-3 h-3 text-[#A8567F]" />
+                            {ev.timeLabel}
+                          </span>
+                        </div>
+
+                        <div>
+                          <p className="text-sm font-bold text-[#1F122B] dark:text-[#F5EEF9] group-hover:text-[#3B1050] dark:group-hover:text-[#E8D5F5] group-hover:underline flex items-center justify-between gap-2">
+                            <span>{ev.title}</span>
+                            <ExternalLink className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                          </p>
+                          <p className="text-xs text-[#5A4A66] dark:text-[#BBAAC9] mt-0.5">
+                            {ev.subtitle}
+                          </p>
+                        </div>
                       </a>
-                    )}
-
-                    {ev.kind === 'one_to_one_open' &&
-                      ev.slotId &&
-                      canInteract &&
-                      !hasMyBookedSlot && (
-                        <button
-                          type="button"
-                          disabled={busySlotId === ev.slotId}
-                          onClick={() => onBookSlot(ev.slotId!)}
-                          className="min-h-[32px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#3B1050] hover:bg-[#4E1869] text-white text-[11px] font-bold disabled:opacity-50"
-                        >
-                          {busySlotId === ev.slotId ? 'Booking...' : 'Book this slot'}
-                        </button>
-                      )}
-
-                    {ev.kind === 'one_to_one_mine' && ev.slotId && canInteract && (
+                    ) : (
                       <button
                         type="button"
-                        disabled={busySlotId === ev.slotId}
-                        onClick={() => onCancelSlot(ev.slotId!)}
-                        className="min-h-[32px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-red-300 dark:border-red-900 text-red-600 dark:text-red-400 text-[11px] font-semibold disabled:opacity-50"
+                        onClick={handleCardPrimaryAction}
+                        className="w-full text-left block group space-y-2 focus:outline-none cursor-pointer"
                       >
-                        Cancel
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold ${getKindChipClass(
+                              ev.kind
+                            )}`}
+                          >
+                            {ev.kind === 'weekly_team' && <Users className="w-3 h-3" />}
+                            {ev.kind === 'training' && <GraduationCap className="w-3 h-3" />}
+                            {(ev.kind === 'one_to_one_mine' ||
+                              ev.kind === 'one_to_one_open' ||
+                              ev.kind === 'one_to_one_other') && (
+                              <CalendarCheck className="w-3 h-3" />
+                            )}
+                            {ev.badge}
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#3B1050] dark:text-[#E2B8D0] tabular-nums">
+                            <Clock className="w-3 h-3 text-[#A8567F]" />
+                            {ev.timeLabel}
+                          </span>
+                        </div>
+
+                        <div>
+                          <p className="text-sm font-bold text-[#1F122B] dark:text-[#F5EEF9] group-hover:text-[#3B1050] dark:group-hover:text-[#E8D5F5] group-hover:underline flex items-center justify-between gap-2">
+                            <span>{ev.title}</span>
+                            <ArrowRight className="w-3.5 h-3.5 text-[#A8567F] shrink-0 group-hover:translate-x-0.5 transition-transform" />
+                          </p>
+                          <p className="text-xs text-[#5A4A66] dark:text-[#BBAAC9] mt-0.5">
+                            {ev.subtitle}
+                          </p>
+                        </div>
                       </button>
                     )}
 
-                    <a
-                      href={getGoogleCalendarUrl({
-                        title: `YAO English: ${ev.title}`,
-                        startIso: ev.startIso,
-                        durationMins: ev.durationMins,
-                        description: ev.subtitle,
-                        location: ev.zoomLink || 'Zoom / Online',
-                      })}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="min-h-[32px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#E5D9EC] dark:border-[#332442] bg-[#FAF7FC] dark:bg-[#160F1F] text-[11px] font-semibold text-[#3B1050] dark:text-[#E8D5F5]"
-                    >
-                      <CalendarPlus className="w-3 h-3 text-[#A8567F]" />
-                      GCal
-                    </a>
+                    {ev.inviteMessage && (
+                      <p className="text-[11px] text-[#3B1050] dark:text-[#E8D5F5] bg-[#FAF7FC] dark:bg-[#160F1F] border border-[#E5D9EC] dark:border-[#332442] rounded-lg px-2.5 py-1.5 leading-relaxed">
+                        {ev.inviteMessage}
+                      </p>
+                    )}
 
-                    <button
-                      type="button"
-                      onClick={() =>
-                        downloadIcsEvent({
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                      {ev.zoomLink ? (
+                        <a
+                          href={ev.zoomLink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="min-h-[32px] inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition-colors"
+                        >
+                          <Video className="w-3 h-3" />
+                          Join Zoom Link
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      ) : ev.kind === 'weekly_team' ? (
+                        <button
+                          type="button"
+                          onClick={() => onOpenWeeklyRoom?.(isAdmin)}
+                          className="min-h-[32px] inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-[#3B1050] hover:bg-[#4E1869] text-white text-[11px] font-bold transition-colors"
+                        >
+                          <Link2 className="w-3 h-3" />
+                          {isAdmin ? 'Add Zoom Link' : 'Open Meeting Room'}
+                        </button>
+                      ) : null}
+
+                      {isAdmin &&
+                        ev.slotId &&
+                        onManageSlot &&
+                        (ev.kind === 'one_to_one_other' ||
+                          ev.kind === 'one_to_one_mine' ||
+                          ev.kind === 'one_to_one_open') && (
+                          <button
+                            type="button"
+                            onClick={() => onManageSlot(ev.slotId!)}
+                            className="min-h-[32px] inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-[#A8567F] hover:bg-[#91446A] text-white text-[11px] font-bold transition-colors"
+                          >
+                            {ev.kind === 'one_to_one_open' ? (
+                              <>
+                                <Link2 className="w-3 h-3" />
+                                {ev.zoomLink ? 'Edit Zoom Link' : 'Set Zoom Link'}
+                              </>
+                            ) : (
+                              <>
+                                <BellRing className="w-3 h-3" />
+                                {ev.zoomLink ? 'Remind & Invite' : 'Add Zoom & Remind'}
+                              </>
+                            )}
+                          </button>
+                        )}
+
+                      {ev.kind === 'weekly_team' && ev.zoomLink && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenWeeklyRoom?.(false)}
+                          className="min-h-[32px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#E5D9EC] dark:border-[#332442] bg-[#FAF7FC] dark:bg-[#160F1F] text-[11px] font-semibold text-[#3B1050] dark:text-[#E8D5F5]"
+                        >
+                          <ArrowDownRight className="w-3 h-3 text-[#A8567F]" />
+                          Agenda &amp; Room
+                        </button>
+                      )}
+
+                      {ev.kind === 'training' && onNavigate && (
+                        <button
+                          type="button"
+                          onClick={() => onNavigate('training')}
+                          className="min-h-[32px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#3B1050] hover:bg-[#4E1869] text-white text-[11px] font-bold"
+                        >
+                          Open Workshop
+                          <ArrowRight className="w-3 h-3" />
+                        </button>
+                      )}
+
+                      {ev.kind === 'one_to_one_open' &&
+                        ev.slotId &&
+                        canInteract &&
+                        !hasMyBookedSlot && (
+                          <button
+                            type="button"
+                            disabled={busySlotId === ev.slotId}
+                            onClick={() => onBookSlot(ev.slotId!)}
+                            className="min-h-[32px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#3B1050] hover:bg-[#4E1869] text-white text-[11px] font-bold disabled:opacity-50"
+                          >
+                            {busySlotId === ev.slotId ? 'Booking...' : 'Book this slot'}
+                          </button>
+                        )}
+
+                      {ev.kind === 'one_to_one_mine' && ev.slotId && canInteract && (
+                        <button
+                          type="button"
+                          disabled={busySlotId === ev.slotId}
+                          onClick={() => onCancelSlot(ev.slotId!)}
+                          className="min-h-[32px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-red-300 dark:border-red-900 text-red-600 dark:text-red-400 text-[11px] font-semibold disabled:opacity-50"
+                        >
+                          Cancel
+                        </button>
+                      )}
+
+                      {(ev.kind === 'one_to_one_mine' ||
+                        ev.kind === 'one_to_one_open' ||
+                        ev.kind === 'one_to_one_other') && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenOneToOne?.()}
+                          className="min-h-[32px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#E5D9EC] dark:border-[#332442] bg-[#FAF7FC] dark:bg-[#160F1F] text-[11px] font-semibold text-[#3B1050] dark:text-[#E8D5F5]"
+                        >
+                          <ArrowDownRight className="w-3 h-3 text-[#A8567F]" />
+                          1-to-1 Details
+                        </button>
+                      )}
+
+                      {ev.kind === 'observation' && isAdmin && onNavigate && (
+                        <button
+                          type="button"
+                          onClick={() => onNavigate('admin')}
+                          className="min-h-[32px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#3B1050] hover:bg-[#4E1869] text-white text-[11px] font-bold"
+                        >
+                          Manage Observation
+                          <ArrowRight className="w-3 h-3" />
+                        </button>
+                      )}
+
+                      <a
+                        href={getGoogleCalendarUrl({
                           title: `YAO English: ${ev.title}`,
                           startIso: ev.startIso,
                           durationMins: ev.durationMins,
                           description: ev.subtitle,
                           location: ev.zoomLink || 'Zoom / Online',
-                        })
-                      }
-                      className="min-h-[32px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#E5D9EC] dark:border-[#332442] bg-[#FAF7FC] dark:bg-[#160F1F] text-[11px] font-semibold text-[#3B1050] dark:text-[#E8D5F5]"
-                    >
-                      <Download className="w-3 h-3 text-[#A8567F]" />
-                      .ics
-                    </button>
+                        })}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="min-h-[32px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#E5D9EC] dark:border-[#332442] bg-[#FAF7FC] dark:bg-[#160F1F] text-[11px] font-semibold text-[#3B1050] dark:text-[#E8D5F5]"
+                      >
+                        <CalendarPlus className="w-3 h-3 text-[#A8567F]" />
+                        GCal
+                      </a>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          downloadIcsEvent({
+                            title: `YAO English: ${ev.title}`,
+                            startIso: ev.startIso,
+                            durationMins: ev.durationMins,
+                            description: ev.subtitle,
+                            location: ev.zoomLink || 'Zoom / Online',
+                          })
+                        }
+                        className="min-h-[32px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#E5D9EC] dark:border-[#332442] bg-[#FAF7FC] dark:bg-[#160F1F] text-[11px] font-semibold text-[#3B1050] dark:text-[#E8D5F5]"
+                      >
+                        <Download className="w-3 h-3 text-[#A8567F]" />
+                        .ics
+                      </button>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

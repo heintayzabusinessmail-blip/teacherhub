@@ -111,7 +111,7 @@ function HubRouter() {
       {activeTab === 'resources' && <ResourcesPage />}
       {activeTab === 'training' && <TrainingPage />}
       {activeTab === 'guide' && <TeacherGuidePage onNavigate={setActiveTab} />}
-      {activeTab === 'meetings' && <MeetingsPage />}
+      {activeTab === 'meetings' && <MeetingsPage onNavigate={setActiveTab} />}
       {activeTab === 'voice' && <VoicePage />}
       {activeTab === 'tools' && <ToolsPage />}
       {activeTab === 'good-practice' && <GoodPracticePage />}
