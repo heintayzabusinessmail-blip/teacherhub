@@ -13,7 +13,8 @@ import {
   formatLocalDateTime,
   formatMyanmarClock,
   formatMyanmarTimeOnly,
-  getNextMyanmarSundaySlotIso,
+  getNextMyanmarMondaySlotIso,
+  MONDAY_ACADEMIC_TIME_LABEL,
   normalizeExternalUrl,
 } from '../utils/helpers';
 import {
@@ -77,7 +78,6 @@ export function MeetingReminderToast({ onSelectTab }: MeetingReminderToastProps)
     trainingSessions,
     trainingResponses,
     observations,
-    weeklyMeetingVotes,
     weeklyMeetingInfo,
   } = useHub();
 
@@ -97,43 +97,19 @@ export function MeetingReminderToast({ onSelectTab }: MeetingReminderToastProps)
     const myEmailKey = user.email ? emailToKey(user.email) : '';
     const refNow = new Date(nowMs);
 
-    // 1. Weekly Academic Team Meeting with Tr YAO (Sunday 3-4 PM / 5-6 PM MMT)
-    const myVote = weeklyMeetingVotes.find((v) => v.uid === user.uid);
-    const sun34Votes = weeklyMeetingVotes.filter((v) => v.selectedOption === 'sun_3_4_pm').length;
-    const sun56Votes = weeklyMeetingVotes.filter((v) => v.selectedOption === 'sun_5_6_pm').length;
-
-    const sundayHoursToWatch: Array<{ hour: number; label: string }> = [];
-    if (weeklyMeetingInfo?.confirmedSlot === 'sun_3_4_pm') {
-      sundayHoursToWatch.push({ hour: 15, label: 'Confirmed: Sunday 3:00 – 4:00 PM (MMT)' });
-    } else if (weeklyMeetingInfo?.confirmedSlot === 'sun_5_6_pm') {
-      sundayHoursToWatch.push({ hour: 17, label: 'Confirmed: Sunday 5:00 – 6:00 PM (MMT)' });
-    } else if (myVote?.selectedOption === 'sun_3_4_pm') {
-      sundayHoursToWatch.push({ hour: 15, label: 'Sunday 3:00 – 4:00 PM (MMT)' });
-    } else if (myVote?.selectedOption === 'sun_5_6_pm') {
-      sundayHoursToWatch.push({ hour: 17, label: 'Sunday 5:00 – 6:00 PM (MMT)' });
-    } else if (sun34Votes > 0 || sun56Votes > 0) {
-      if (sun34Votes >= sun56Votes) {
-        sundayHoursToWatch.push({ hour: 15, label: 'Sunday 3:00 – 4:00 PM (MMT)' });
-      }
-      if (sun56Votes >= sun34Votes) {
-        sundayHoursToWatch.push({ hour: 17, label: 'Sunday 5:00 – 6:00 PM (MMT)' });
-      }
-    }
-
-    sundayHoursToWatch.forEach(({ hour, label }) => {
-      const startIso = getNextMyanmarSundaySlotIso(hour, refNow);
-      const startMs = new Date(startIso).getTime();
-      items.push({
-        key: `weekly_team_${hour}_${startMs}`,
-        kind: 'weekly_team',
-        badge: 'Academic Team Meeting',
-        title: 'Weekly Academic Team Meeting with Tr YAO',
-        subtitle: label,
-        startIso,
-        startMs,
-        targetTab: 'meetings',
-        zoomLink: weeklyMeetingInfo?.zoomLink?.trim() || undefined,
-      });
+    // 1. Fixed Monday Academic Meeting (Every Monday 4:30 PM Myanmar Time · MMT)
+    const mondayStartIso = getNextMyanmarMondaySlotIso(16, 30, refNow);
+    const mondayStartMs = new Date(mondayStartIso).getTime();
+    items.push({
+      key: `monday_academic_1630_${mondayStartMs}`,
+      kind: 'weekly_team',
+      badge: 'Monday Academic Meeting',
+      title: 'Monday Academic Meeting',
+      subtitle: `Every ${MONDAY_ACADEMIC_TIME_LABEL}`,
+      startIso: mondayStartIso,
+      startMs: mondayStartMs,
+      targetTab: 'meetings',
+      zoomLink: normalizeExternalUrl(weeklyMeetingInfo?.zoomLink),
     });
 
     // 2. Booked 1-to-1 Welcome Meetings
@@ -213,7 +189,6 @@ export function MeetingReminderToast({ onSelectTab }: MeetingReminderToastProps)
     trainingSessions,
     trainingResponses,
     observations,
-    weeklyMeetingVotes,
     weeklyMeetingInfo,
     // Recompute scheduled list every minute (avoids unnecessary churn every second)
     Math.floor(nowMs / 60_000),
@@ -256,8 +231,8 @@ export function MeetingReminderToast({ onSelectTab }: MeetingReminderToastProps)
         key: `preview_${Date.now()}`,
         kind: detail.kind || 'weekly_team',
         badge: detail.badge || '10-Min Meeting Alert (Preview)',
-        title: detail.title || 'Weekly Academic Team Meeting with Tr YAO',
-        subtitle: detail.subtitle || 'Myanmar Time (MMT) scheduled meeting reminder',
+        title: detail.title || 'Monday Academic Meeting',
+        subtitle: detail.subtitle || `Every ${MONDAY_ACADEMIC_TIME_LABEL}`,
         startIso: detail.startIso || simulatedStartIso,
         startMs: simulatedStartMs,
         targetTab: detail.targetTab || 'meetings',

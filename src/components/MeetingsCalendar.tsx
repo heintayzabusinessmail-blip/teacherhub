@@ -22,6 +22,7 @@ import {
   downloadIcsEvent,
   formatMyanmarTimeOnly,
   getGoogleCalendarUrl,
+  getMondayMeetingDateLabel,
   getMyanmarDateKey,
   getMyanmarDateParts,
   MYANMAR_TIME_LABEL,
@@ -36,7 +37,6 @@ import type {
   OneToOneSlot,
   TrainingSession,
   WeeklyMeetingInfo,
-  WeeklyMeetingVote,
 } from '../types';
 
 interface MeetingsCalendarProps {
@@ -45,7 +45,6 @@ interface MeetingsCalendarProps {
   observations: ObservationDoc[];
   weeklyMeetingInfo: WeeklyMeetingInfo | null;
   meetingAgendaItems?: MeetingAgendaItem[];
-  myVote: WeeklyMeetingVote | null;
   myUid: string;
   isAdmin: boolean;
   canInteract: boolean;
@@ -142,7 +141,6 @@ export function MeetingsCalendar({
   observations,
   weeklyMeetingInfo,
   meetingAgendaItems = [],
-  myVote,
   myUid,
   isAdmin,
   canInteract,
@@ -197,23 +195,9 @@ export function MeetingsCalendar({
     const items: CalendarSession[] = [];
     const daysInMonth = new Date(Date.UTC(viewYear, viewMonth + 1, 0)).getUTCDate();
 
-    // 1. Weekly Academic Team Meeting (every Sunday in the displayed month)
-    const weeklyHour =
-      weeklyMeetingInfo?.confirmedSlot === 'sun_5_6_pm'
-        ? 17
-        : weeklyMeetingInfo?.confirmedSlot === 'sun_3_4_pm'
-          ? 15
-          : myVote?.selectedOption === 'sun_5_6_pm'
-            ? 17
-            : 15;
-    const weeklyTimeRange =
-      weeklyHour === 17 ? '5:00 – 6:00 PM MMT' : '3:00 – 4:00 PM MMT';
-    const weeklyBadge =
-      weeklyMeetingInfo?.confirmedSlot === 'custom'
-        ? 'Weekly · Custom Time'
-        : weeklyMeetingInfo
-          ? 'Confirmed Weekly'
-          : 'Weekly Team Slot';
+    // 1. Monday Academic Meeting (fixed: every Monday at 4:30 PM Myanmar Time · MMT)
+    const weeklyTimeRange = '4:30 PM MMT';
+    const weeklyBadge = 'Monday Academic';
 
     const agendaSearchBlob = meetingAgendaItems
       .map((a) => `${a.topic} ${a.details} ${a.authorName}`)
@@ -221,20 +205,16 @@ export function MeetingsCalendar({
 
     for (let day = 1; day <= daysInMonth; day++) {
       const dow = new Date(Date.UTC(viewYear, viewMonth, day)).getUTCDay();
-      if (dow === 0) {
+      if (dow === 1) {
         const dKey = toDateKey(viewYear, viewMonth, day);
-        const startIso = myanmarYmdHmToIso(viewYear, viewMonth, day, weeklyHour, 0);
-        const weeklyTitle = 'Weekly Academic Team Meeting (Tr YAO)';
-        const weeklySubtitle =
-          weeklyMeetingInfo?.meetingDateLabel || 'Every Sunday · Myanmar Time (MMT)';
+        const startIso = myanmarYmdHmToIso(viewYear, viewMonth, day, 16, 30);
+        const weeklyTitle = 'Monday Academic Meeting';
+        const weeklySubtitle = getMondayMeetingDateLabel(weeklyMeetingInfo?.meetingDateLabel);
         items.push({
           id: `weekly_${dKey}`,
           dateKey: dKey,
           startIso,
-          timeLabel:
-            weeklyMeetingInfo?.confirmedSlot === 'custom' && weeklyMeetingInfo.customTimeLabel
-              ? weeklyMeetingInfo.customTimeLabel
-              : weeklyTimeRange,
+          timeLabel: weeklyTimeRange,
           durationMins: 60,
           kind: 'weekly_team',
           title: weeklyTitle,
@@ -246,7 +226,7 @@ export function MeetingsCalendar({
             weeklyTitle,
             weeklySubtitle,
             weeklyBadge,
-            weeklyMeetingInfo?.customTimeLabel || '',
+            'monday academic meeting 4:30 pm mmt tr yao',
             weeklyMeetingInfo?.latestNotes || '',
             agendaSearchBlob,
           ]
@@ -385,7 +365,6 @@ export function MeetingsCalendar({
     viewMonth,
     weeklyMeetingInfo,
     meetingAgendaItems,
-    myVote,
     oneToOneSlots,
     trainingSessions,
     observations,
@@ -489,8 +468,8 @@ export function MeetingsCalendar({
             Monthly Sessions Calendar
           </h2>
           <p className="text-xs text-[#5A4A66] dark:text-[#BBAAC9]">
-            Visualize all weekly team meetings, 1-to-1 slots, workshops &amp; observations in{' '}
-            <strong>{MYANMAR_TIME_LABEL}</strong>. Click any date for details.
+            Visualize Monday Academic Meetings (4:30 PM), 1-to-1 slots, workshops &amp; observations
+            in <strong>{MYANMAR_TIME_LABEL}</strong>. Click any date for details.
           </p>
         </div>
 
@@ -567,7 +546,7 @@ export function MeetingsCalendar({
             [
               { id: 'all', label: `All (${monthSessions.length})` },
               { id: 'mine', label: 'My Schedule' },
-              { id: 'weekly', label: `Weekly Team (${monthCounts.weekly})` },
+              { id: 'weekly', label: `Monday Academic (${monthCounts.weekly})` },
               { id: 'one_to_one', label: `1-to-1s (${monthCounts.oneToOnes})` },
               { id: 'training_obs', label: `Workshops & Obs (${monthCounts.workshopsAndObs})` },
             ] as const
@@ -590,7 +569,7 @@ export function MeetingsCalendar({
         <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#5A4A66] dark:text-[#BBAAC9]">
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-[#3B1050] dark:bg-[#B87ED6]" />
-            Weekly Team
+            Monday Academic
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-600" />
@@ -687,7 +666,7 @@ export function MeetingsCalendar({
                             title={`${ev.timeLabel} · ${ev.title}`}
                           >
                             {ev.kind === 'weekly_team'
-                              ? `Sun Team`
+                              ? 'Mon 4:30 PM'
                               : ev.kind === 'one_to_one_mine'
                                 ? 'My 1-to-1'
                                 : ev.kind === 'one_to_one_open'

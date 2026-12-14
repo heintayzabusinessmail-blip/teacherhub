@@ -55,7 +55,6 @@ import {
 } from '../utils/helpers';
 import { downloadMonth1ReportPdf } from '../utils/pdfExport';
 import { clearAllSampleData, seedFictionalSampleData } from '../utils/seedData';
-import { formatWeeklyOptionLabel } from './MeetingsPage';
 import { MyMonth1Page } from './MyMonth1Page';
 import type { NavTab, ObservationDoc, UserPresenceDoc, UserRole } from '../types';
 
@@ -118,7 +117,6 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
     suggestions,
     syllabusEntries,
     allWeeklyCheckins,
-    weeklyMeetingVotes,
     userPresences,
     hasSampleData,
   } = useHub();
@@ -1837,7 +1835,7 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
         </section>
       )}
 
-      {/* TAB 5: Weekly Feedback, Meeting Poll, Needs Survey & Anonymous Suggestions */}
+      {/* TAB 5: Weekly Feedback, Needs Survey & Anonymous Suggestions */}
       {subTab === 'surveys' && (
         <div className="space-y-5">
           {/* Weekly Teacher Feedback & Challenges (stored under /teachers/{uid}/weeklyCheckins) */}
@@ -1921,49 +1919,6 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                     </div>
                   );
                 })}
-              </div>
-            )}
-          </section>
-
-          {/* Academic Team Weekly Meeting Poll Summary (Tr YAO) */}
-          <section className="bg-white dark:bg-[#1F1629] rounded-2xl border border-[#E5D9EC] dark:border-[#332442] p-5 shadow-sm space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-base font-bold text-[#1F122B] dark:text-[#F5EEF9]">
-                Academic Team Weekly Meeting Poll — Tr YAO ({weeklyMeetingVotes.length} votes)
-              </h2>
-              <span className="text-xs text-[#5A4A66] dark:text-[#BBAAC9]">
-                Sun 3–4 PM:{' '}
-                <strong>
-                  {weeklyMeetingVotes.filter((v) => v.selectedOption === 'sun_3_4_pm').length}
-                </strong>{' '}
-                · Sun 5–6 PM:{' '}
-                <strong>
-                  {weeklyMeetingVotes.filter((v) => v.selectedOption === 'sun_5_6_pm').length}
-                </strong>{' '}
-                · Other:{' '}
-                <strong>
-                  {weeklyMeetingVotes.filter((v) => v.selectedOption === 'other').length}
-                </strong>
-              </span>
-            </div>
-            {weeklyMeetingVotes.length === 0 ? (
-              <p className="text-sm text-[#5A4A66] dark:text-[#BBAAC9]">
-                No teachers have voted in the Meetings tab yet.
-              </p>
-            ) : (
-              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                {weeklyMeetingVotes.map((v) => (
-                  <div
-                    key={v.uid}
-                    className="p-3 rounded-xl bg-[#FAF7FC] dark:bg-[#160F1F] border border-[#E5D9EC] dark:border-[#332442] text-xs space-y-1"
-                  >
-                    <p className="font-bold text-[#3B1050] dark:text-[#E2B8D0]">{v.teacherName}</p>
-                    <p className="font-semibold text-[#1F122B] dark:text-[#F5EEF9]">
-                      {formatWeeklyOptionLabel(v.selectedOption, v.suggestedTime)}
-                    </p>
-                    {v.note && <p className="text-[#5A4A66] dark:text-[#BBAAC9]">{v.note}</p>}
-                  </div>
-                ))}
               </div>
             )}
           </section>

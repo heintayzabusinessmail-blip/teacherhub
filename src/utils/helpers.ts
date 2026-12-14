@@ -82,22 +82,26 @@ export function formatMyanmarTimeOnly(isoOrMs: string | number): string {
 }
 
 /**
- * Returns the exact UTC ISO timestamp for the next Sunday at `hour24:00` in Myanmar Time (UTC+06:30).
- * Keeps today's Sunday slot active until 1 minute after its start time so 10-min reminders stay visible.
+ * Returns the exact UTC ISO timestamp for the next Monday at `hour24:minute` in Myanmar Time (UTC+06:30).
+ * Keeps today's Monday slot active until 1 minute after its start time so 10-min reminders stay visible.
  */
-export function getNextMyanmarSundaySlotIso(hour24: number, now: Date = new Date()): string {
+export function getNextMyanmarMondaySlotIso(
+  hour24 = 16,
+  minute = 30,
+  now: Date = new Date()
+): string {
   const nowMs = now.getTime();
   const mmtShifted = new Date(nowMs + MYANMAR_OFFSET_MS);
-  const mmtDayOfWeek = mmtShifted.getUTCDay(); // 0 = Sunday
-  const daysUntilSunday = (7 - mmtDayOfWeek) % 7;
+  const mmtDayOfWeek = mmtShifted.getUTCDay(); // 0 = Sun, 1 = Mon, ...
+  const daysUntilMonday = (1 - mmtDayOfWeek + 7) % 7;
 
   let targetMs =
     Date.UTC(
       mmtShifted.getUTCFullYear(),
       mmtShifted.getUTCMonth(),
-      mmtShifted.getUTCDate() + daysUntilSunday,
+      mmtShifted.getUTCDate() + daysUntilMonday,
       hour24,
-      0,
+      minute,
       0,
       0
     ) - MYANMAR_OFFSET_MS;
@@ -107,6 +111,17 @@ export function getNextMyanmarSundaySlotIso(hour24: number, now: Date = new Date
   }
 
   return new Date(targetMs).toISOString();
+}
+
+export const MONDAY_ACADEMIC_TIME_LABEL = 'Monday 4:30 PM (Myanmar Time · MMT)';
+export const MONDAY_ACADEMIC_DEFAULT_SCHEDULE = 'Every Monday · 4:30 PM · Myanmar Time (MMT)';
+
+export function getMondayMeetingDateLabel(savedLabel?: string): string {
+  const trimmed = (savedLabel || '').trim();
+  if (!trimmed || /sunday/i.test(trimmed)) {
+    return MONDAY_ACADEMIC_DEFAULT_SCHEDULE;
+  }
+  return trimmed;
 }
 
 export interface MyanmarDateParts {

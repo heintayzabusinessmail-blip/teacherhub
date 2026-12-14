@@ -18,9 +18,13 @@ import { db, emailToKey, handleFirestoreError, OperationType } from '../firebase
 import { useHub } from '../context/HubContext';
 import { PAGE_SUMMARIES } from '../content/planContent';
 import { PageHeader } from '../components/PageHeader';
-import { downloadIcsEvent, formatLocalDateTime, getGoogleCalendarUrl } from '../utils/helpers';
+import {
+  downloadIcsEvent,
+  formatLocalDateTime,
+  getGoogleCalendarUrl,
+  MONDAY_ACADEMIC_DEFAULT_SCHEDULE,
+} from '../utils/helpers';
 import { notifyAdminOfTeacherAction } from '../utils/notifications';
-import { formatWeeklyOptionLabel } from './MeetingsPage';
 import { WelcomePackSection } from '../components/WelcomePackSection';
 import type { NavTab, ObservationDoc, WeeklyCheckinMood } from '../types';
 
@@ -65,7 +69,6 @@ export function MyMonth1Page({ onNavigate }: MyMonth1PageProps) {
     mySurvey,
     trainingResponses,
     myWeeklyCheckins,
-    weeklyMeetingVotes,
   } = useHub();
 
   // Weekly Feedback & Challenges form state
@@ -85,11 +88,6 @@ export function MyMonth1Page({ onNavigate }: MyMonth1PageProps) {
   const mySlot = useMemo(
     () => (user ? oneToOneSlots.find((s) => s.bookedByUid === user.uid) || null : null),
     [oneToOneSlots, user]
-  );
-
-  const myWeeklyVote = useMemo(
-    () => (user ? weeklyMeetingVotes.find((v) => v.uid === user.uid) || null : null),
-    [weeklyMeetingVotes, user]
   );
 
   // Only show observations belonging to the signed-in teacher on My Month 1 (even if signed in as admin!)
@@ -486,13 +484,10 @@ export function MyMonth1Page({ onNavigate }: MyMonth1PageProps) {
         <div className="space-y-1.5">
           <h2 className="text-base font-bold text-[#1F122B] dark:text-[#F5EEF9] flex items-center gap-2">
             <CalendarClock className="w-5 h-5 text-[#A8567F]" />
-            Weekly Academic Team Meeting &amp; 1-to-1 Booking
+            Monday Academic Meeting &amp; 1-to-1 Booking
           </h2>
           <p className="text-xs text-[#5A4A66] dark:text-[#BBAAC9]">
-            <strong>Tr YAO Weekly Team Meeting:</strong>{' '}
-            {myWeeklyVote
-              ? formatWeeklyOptionLabel(myWeeklyVote.selectedOption, myWeeklyVote.suggestedTime)
-              : 'Not chosen yet (Sunday 3–4 PM / 5–6 PM MMT or suggest another time)'}
+            <strong>Monday Academic Meeting:</strong> {MONDAY_ACADEMIC_DEFAULT_SCHEDULE}
           </p>
           <p className="text-xs text-[#5A4A66] dark:text-[#BBAAC9]">
             <strong>1-to-1 Welcome Meeting:</strong>{' '}

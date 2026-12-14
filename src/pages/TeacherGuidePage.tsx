@@ -76,10 +76,10 @@ const GUIDE_STEPS: GuideStep[] = [
     id: 'meetings',
     stepNumber: 2,
     shortTitle: 'Meetings',
-    title: 'Check Your Calendar & Pick Sunday’s Meeting',
+    title: 'Check Your Calendar & Join Monday’s Meeting',
     durationLabel: '~2 mins',
     summary:
-      'Everything for Weekly Academic Team Meetings with Tr YAO and 1-to-1 chats lives in one place — all synced to Myanmar Time (MMT).',
+      'Everything for our Monday Academic Meeting (4:30 PM MMT) and 1-to-1 chats lives in one place — all synced to Myanmar Time (MMT).',
     icon: CalendarClock,
     accentBg: 'bg-rose-100 dark:bg-rose-950/60',
     accentText: 'text-[#A8567F] dark:text-[#F0A8CB]',
@@ -91,12 +91,12 @@ const GUIDE_STEPS: GuideStep[] = [
         detail: 'Click any date or use the search bar to filter sessions by name, class, or topic.',
       },
       {
-        heading: 'Vote for Sunday 3–4 PM or 5–6 PM',
-        detail: 'Pick your preferred Sunday MMT slot with Tr YAO (or suggest another time).',
+        heading: 'Monday Academic Meeting at 4:30 PM (MMT)',
+        detail: 'Held every Monday at 4:30 PM Myanmar Time — add it to your calendar or check latest takeaways.',
       },
       {
-        heading: 'Join Zoom & add agenda topics',
-        detail: 'Click the green "Join Weekly Zoom" button on Sunday or drop a 1-line topic ahead of time.',
+        heading: 'Join Zoom & add Monday agenda topics',
+        detail: 'Click the green "Join Monday Zoom" button or drop a 1-line agenda topic ahead of Monday’s meeting.',
       },
     ],
     proTip:
@@ -231,7 +231,7 @@ const QUICK_CHEAT_SHEET: Array<{
   icon: React.ComponentType<{ className?: string }>;
 }> = [
   {
-    scenario: '“I need Sunday’s Zoom link or want to book a 1-to-1 chat”',
+    scenario: '“I need Monday’s 4:30 PM Zoom link or want to book a 1-to-1 chat”',
     destination: 'Meetings',
     tab: 'meetings',
     icon: CalendarClock,

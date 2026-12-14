@@ -47,7 +47,6 @@ import type {
   UserPresenceDoc,
   UserRole,
   WeeklyMeetingInfo,
-  WeeklyMeetingVote,
   WelcomePackItem,
   WelcomeProgressDoc,
 } from '../types';
@@ -94,7 +93,6 @@ interface HubContextValue {
   notifications: HubNotification[];
   myWeeklyCheckins: TeacherWeeklyCheckin[];
   allWeeklyCheckins: TeacherWeeklyCheckin[];
-  weeklyMeetingVotes: WeeklyMeetingVote[];
   weeklyMeetingInfo: WeeklyMeetingInfo | null;
   meetingAgendaItems: MeetingAgendaItem[];
   welcomePackItems: WelcomePackItem[];
@@ -153,7 +151,6 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
   const [notifications, setNotifications] = useState<HubNotification[]>([]);
   const [myWeeklyCheckins, setMyWeeklyCheckins] = useState<TeacherWeeklyCheckin[]>([]);
   const [allWeeklyCheckins, setAllWeeklyCheckins] = useState<TeacherWeeklyCheckin[]>([]);
-  const [weeklyMeetingVotes, setWeeklyMeetingVotes] = useState<WeeklyMeetingVote[]>([]);
   const [weeklyMeetingInfo, setWeeklyMeetingInfo] = useState<WeeklyMeetingInfo | null>(null);
   const [meetingAgendaItems, setMeetingAgendaItems] = useState<MeetingAgendaItem[]>([]);
   const [welcomePackItems, setWelcomePackItems] = useState<WelcomePackItem[]>([]);
@@ -272,7 +269,6 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
       setNotifications([]);
       setMyWeeklyCheckins([]);
       setAllWeeklyCheckins([]);
-      setWeeklyMeetingVotes([]);
       setWeeklyMeetingInfo(null);
       setMeetingAgendaItems([]);
       setWelcomePackItems([]);
@@ -730,23 +726,7 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
       setMyWeeklyCheckins([]);
     }
 
-    // 15. Academic Team Weekly Meeting Votes (Tr YAO — Sunday 3-4 PM / 5-6 PM MMT / Other)
-    unsubs.push(
-      onSnapshot(
-        collection(db, 'weeklyMeetingVotes'),
-        (snap) => {
-          const list = snap.docs.map((d) => ({
-            ...(d.data() as WeeklyMeetingVote),
-            uid: d.id,
-          }));
-          list.sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0));
-          setWeeklyMeetingVotes(list);
-        },
-        (err) => reportSnapshotError(err, OperationType.LIST, 'weeklyMeetingVotes')
-      )
-    );
-
-    // 16. Weekly Meeting Zoom Link & Action Notes
+    // 15. Monday Academic Meeting Zoom Link & Action Notes
     unsubs.push(
       onSnapshot(
         doc(db, 'weeklyMeetingInfo', 'current'),
@@ -759,7 +739,7 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
       )
     );
 
-    // 17. Weekly Meeting Agenda Items
+    // 16. Monday Academic Meeting Agenda Items
     unsubs.push(
       onSnapshot(
         collection(db, 'meetingAgendaItems'),
@@ -1000,7 +980,6 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
     notifications,
     myWeeklyCheckins,
     allWeeklyCheckins,
-    weeklyMeetingVotes,
     weeklyMeetingInfo,
     meetingAgendaItems,
     welcomePackItems,
