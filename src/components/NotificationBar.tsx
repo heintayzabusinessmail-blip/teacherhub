@@ -314,7 +314,9 @@ export function NotificationBar({ onSelectTab }: NotificationBarProps) {
           ? isAdmin
             ? 'admin'
             : 'meetings'
-          : (n.targetTab as NavTab);
+          : n.targetTab === 'tools'
+            ? 'lesson-obs-hub'
+            : (n.targetTab as NavTab);
       onSelectTab(resolvedTab);
     }
     setLiveToast(null);
@@ -841,7 +843,7 @@ export function NotificationBar({ onSelectTab }: NotificationBarProps) {
                       <option value="">Link button: None</option>
                       <option value="guide">Link to: How to Use Hub (Teacher Guide)</option>
                       <option value="meetings">Link to: Meetings (Weekly &amp; 1-to-1)</option>
-                      <option value="tools">Link to: Lesson Plans &amp; Tools</option>
+                      <option value="lesson-obs-hub">Link to: Planning &amp; Observation</option>
                       <option value="voice">Link to: Teacher Voice &amp; Survey</option>
                       <option value="training">Link to: Training</option>
                       <option value="resources">Link to: Resource Library</option>

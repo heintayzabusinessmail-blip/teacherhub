@@ -8,7 +8,6 @@ export const SITE_LINK_PAGES = [
   'Meetings',
   'Resource Library',
   'Training',
-  'Lesson Plans & Tools',
   'Good Practice',
   'How to Use Website',
 ] as const;

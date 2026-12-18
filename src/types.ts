@@ -12,7 +12,6 @@ export type NavTab =
   | 'guide'
   | 'meetings'
   | 'voice'
-  | 'tools'
   | 'lesson-obs-hub'
   | 'my-folder'
   | 'good-practice'

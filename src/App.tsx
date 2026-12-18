@@ -13,7 +13,6 @@ import { TrainingPage } from './pages/TrainingPage';
 import { TeacherGuidePage } from './pages/TeacherGuidePage';
 import { MeetingsPage } from './pages/MeetingsPage';
 import { VoicePage } from './pages/VoicePage';
-import { ToolsPage } from './pages/ToolsPage';
 import { LessonObsHubPage } from './pages/LessonObsHubPage';
 import { MyFolderPage } from './pages/MyFolderPage';
 import { GoodPracticePage } from './pages/GoodPracticePage';
@@ -111,7 +110,6 @@ function HubRouter() {
       {activeTab === 'guide' && <TeacherGuidePage onNavigate={setActiveTab} />}
       {activeTab === 'meetings' && <MeetingsPage onNavigate={setActiveTab} />}
       {activeTab === 'voice' && <VoicePage />}
-      {activeTab === 'tools' && <ToolsPage />}
       {activeTab === 'lesson-obs-hub' && <LessonObsHubPage onNavigate={setActiveTab} />}
       {activeTab === 'my-folder' && <MyFolderPage onNavigate={setActiveTab} />}
       {activeTab === 'good-practice' && <GoodPracticePage />}

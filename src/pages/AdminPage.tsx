@@ -78,7 +78,6 @@ const TAB_LABELS: Record<string, string> = {
   resources: 'Resource Library',
   training: 'Training',
   voice: 'Teacher Voice & FAQ',
-  tools: 'Lesson Plans & Tools',
   'lesson-obs-hub': 'Planning & Observation Hub',
   'my-folder': 'My folder',
   'good-practice': 'Good Practice',

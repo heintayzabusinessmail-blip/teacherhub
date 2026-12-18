@@ -164,34 +164,34 @@ const GUIDE_STEPS: GuideStep[] = [
       'Every FAQ answer includes a simple explanation, a ready example sentence, and a quick Concept Checking Question (CCQ) you can use in class.',
   },
   {
-    id: 'tools',
+    id: 'lesson-obs-hub',
     stepNumber: 5,
-    shortTitle: 'Lesson Plans',
-    title: 'Submit Weekly Lesson Plans & Copy Templates',
+    shortTitle: 'Planning & Obs',
+    title: 'Plan 90-Minute Lessons & Send Plans to Tr Hein',
     durationLabel: '~2 mins',
     summary:
-      'Send your weekly lesson plan link or short outline directly to Tr Hein for 1–2 line supportive pointers — plus copy ready-made templates.',
+      'Follow the 5-step CELTA planning guide, grab the Lesson Plan Template, see how observations work, and send your lesson plan directly to Tr Hein.',
     icon: ClipboardList,
     accentBg: 'bg-emerald-100 dark:bg-emerald-950/60',
     accentText: 'text-emerald-800 dark:text-emerald-300',
-    targetTab: 'tools',
-    ctaLabel: 'Open Lesson Plans & Tools',
+    targetTab: 'lesson-obs-hub',
+    ctaLabel: 'Open Planning & Observation',
     quickSteps: [
       {
-        heading: 'Fill in the quick submission box',
-        detail: 'Choose your level, type your lesson objective, and paste a Google Doc/Canva link (or short stages).',
+        heading: 'Make your copy of the template',
+        detail: 'Open the Lesson Plan Template card to make your own copy and check the 90-minute framework timings.',
       },
       {
-        heading: 'Read supportive pointers',
-        detail: 'Your plans are private between you and Tr Hein — check back for short, practical tips.',
+        heading: 'Send your plan to Tr Hein',
+        detail: 'Fill in the Send a lesson plan form with your level, lesson, aim, stages, and file link.',
       },
       {
-        heading: 'Copy or download templates',
-        detail: 'Scroll down anytime to copy the 1-page Lesson Plan or Observation form in one click.',
+        heading: 'Check feedback in My folder',
+        detail: 'Your plans and Tr Hein’s supportive notes stay private in your My folder tab.',
       },
     ],
     proTip:
-      'You do not need a long essay — a clear lesson aim plus 3–4 bullet stages (Lead-in → Practice → Production) is more than enough!',
+      'You do not need a long essay — clear aims, timed stages adding up to 90 minutes, and ICQs/CCQs are more than enough!',
   },
   {
     id: 'training',
@@ -244,9 +244,9 @@ const QUICK_CHEAT_SHEET: Array<{
     icon: FolderOpen,
   },
   {
-    scenario: '“I want to submit my weekly lesson plan for quick tips”',
-    destination: 'Lesson Plans & Tools',
-    tab: 'tools',
+    scenario: '“I want to get the lesson plan template or send my plan to Tr Hein”',
+    destination: 'Planning & Observation',
+    tab: 'lesson-obs-hub',
     icon: ClipboardList,
   },
   {

@@ -11,7 +11,6 @@ import {
   FileCheck2,
   FileSpreadsheet,
   FileText,
-  Info,
   Layers,
   ListChecks,
   MessageSquare,
@@ -44,7 +43,6 @@ const STICKY_NAV_ITEMS: StickyNavItem[] = [
   { id: 'Plan', label: 'Plan' },
   { id: 'Observe', label: 'Observe' },
   { id: 'Sample files', label: 'Sample files' },
-  { id: 'Sample observation', label: 'Sample observation' },
   { id: 'Checklist', label: 'Checklist' },
 ];
 
@@ -218,36 +216,6 @@ const SAMPLE_FILE_CARDS: SampleFileCardDef[] = [
   },
 ];
 
-interface SampleObsState {
-  headerLine: string;
-  mainAim: string;
-  strength1: string;
-  strength2: string;
-  devPoint1: string;
-  devPoint2: string;
-  actionNextMonth: string;
-  selfReflection: string;
-}
-
-const DEFAULT_SAMPLE_OBS: SampleObsState = {
-  headerLine:
-    'Teacher: Teacher A | Observer: Tr Hein | Class: A2 Elementary, Lesson 1A "Talk about where you\'re from" | 8 students, 90 minutes on Zoom',
-  mainAim:
-    'Students can say where they are from. Did the lesson reach the aim? Mostly yes. 6 of 8 students produced "I\'m from ... and I\'m not ..." in the free practice.',
-  strength1:
-    'The teacher used pictures and CCQs to show the difference between "country" and "nationality" (for example "Is \'Thai\' a country?"), and drilled word stress before pairwork.',
-  strength2:
-    'Instructions were short, were checked with two ICQs, and breakout rooms opened with a clear timer.',
-  devPoint1:
-    'In free practice, students spoke for only 4 minutes. Next time, extend the task and add a second round with a new partner.',
-  devPoint2:
-    'Feedback came only at the end. Next time, write 3 or 4 student sentences in the chat while monitoring, and correct them together.',
-  actionNextMonth:
-    'Plan a second round for every speaking task and note the exact minutes of student talk.',
-  selfReflection:
-    '"I thought pairwork was longer than it was. I will use a visible timer."',
-};
-
 const MY_PLAN_CHECKLIST: string[] = [
   'aims written',
   'stages add up to 90 minutes',
@@ -287,9 +255,6 @@ export function LessonObsHubPage({ onNavigate }: LessonObsHubPageProps) {
   const { user, role, isAdmin, myProfile, lessonObsHub, siteLinks } = useHub();
 
   const storagePrefix = `yao_lesson_obs_hub_${user?.uid || 'guest'}_v1`;
-
-  // Admin-only editable Sample Observation table (non-admins see read-only plain text)
-  const [sampleObs, setSampleObs] = useState<SampleObsState>(DEFAULT_SAMPLE_OBS);
 
   // Pre-class personal checklist state (local to browser)
   const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>(() => {
@@ -389,7 +354,7 @@ export function LessonObsHubPage({ onNavigate }: LessonObsHubPageProps) {
 
   return (
     <div className="space-y-8 text-[#1F1A24] dark:text-[#F5EEF9] text-[18px] leading-[1.6]">
-      {/* Sticky Menu: Plan, Observe, Sample files, Sample observation, Checklist */}
+      {/* Sticky Menu: Plan, Observe, Sample files, Checklist */}
       <nav
         aria-label="YAO Lesson Planning and Observation Hub sections"
         className="sticky top-14 lg:top-0 z-20 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 py-3 bg-white/95 dark:bg-[#1B1224]/95 backdrop-blur-md border-b border-[#E3D5EB] dark:border-[#352445]"
@@ -814,108 +779,7 @@ export function LessonObsHubPage({ onNavigate }: LessonObsHubPageProps) {
       {/* Any extra custom links attached to Planning & Observation via Admin portal > Links */}
       <PageAttachedLinks page="Planning & Observation" excludeIds={BUILTIN_PLANNING_LINK_IDS} />
 
-      {/* SECTION 5: SAMPLE OBSERVATION */}
-      <section
-        id="Sample observation"
-        className="scroll-mt-28 lg:scroll-mt-20 bg-white dark:bg-[#170F20] rounded-2xl border border-[#E3D5EB] dark:border-[#352445] p-6 sm:p-8 lg:p-10 space-y-6"
-      >
-        <div>
-          <SectionLogoTopLeft />
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-[#350948] dark:text-[#F5EEF9] leading-snug">
-              Sample: a completed observation (FICTIONAL)
-            </h2>
-            <span className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#9E5874] text-white text-[15px] font-bold whitespace-nowrap">
-              <Info className="w-4 h-4 shrink-0" />
-              SAMPLE, not a real teacher
-            </span>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Sample Observation Table (Admin-editable; plain text read-only for founder, teacher, viewer) */}
-          <div className="lg:col-span-8 overflow-x-auto rounded-2xl border border-[#D8C5E4] dark:border-[#352445]">
-            <table className="w-full border-collapse text-left bg-white dark:bg-[#170F20]">
-              <thead>
-                <tr className="bg-[#350948] text-white">
-                  <th colSpan={2} className="p-4">
-                    {isAdmin ? (
-                      <textarea
-                        rows={2}
-                        aria-label="Sample observation class header"
-                        value={sampleObs.headerLine}
-                        onChange={(e) =>
-                          setSampleObs((prev) => ({ ...prev, headerLine: e.target.value }))
-                        }
-                        className="w-full bg-transparent text-white text-[17px] font-semibold leading-snug focus:outline-none focus:ring-2 focus:ring-white/40 rounded-lg px-2 py-1 resize-y"
-                      />
-                    ) : (
-                      <p className="text-[17px] font-semibold leading-snug">{sampleObs.headerLine}</p>
-                    )}
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E3D5EB] dark:divide-[#352445]">
-                {(
-                  [
-                    { label: 'Main aim', key: 'mainAim' },
-                    { label: 'Strength 1 (Language awareness)', key: 'strength1' },
-                    { label: 'Strength 2 (Teaching skills)', key: 'strength2' },
-                    { label: 'Development point 1 (Language skills)', key: 'devPoint1' },
-                    { label: 'Development point 2 (Teaching skills)', key: 'devPoint2' },
-                    { label: 'Action for next month', key: 'actionNextMonth' },
-                    { label: 'Teacher self-reflection', key: 'selfReflection' },
-                  ] as const
-                ).map((row) => (
-                  <tr key={row.key}>
-                    <th
-                      scope="row"
-                      className="w-52 sm:w-64 align-top px-4 py-4 bg-[#F3EDF6] dark:bg-[#221630] text-[17px] font-bold text-[#350948] dark:text-[#F5EEF9] border-r border-[#E3D5EB] dark:border-[#352445]"
-                    >
-                      {row.label}
-                    </th>
-                    <td className="p-3.5 align-top">
-                      {isAdmin ? (
-                        <textarea
-                          rows={3}
-                          aria-label={row.label}
-                          value={sampleObs[row.key]}
-                          onChange={(e) =>
-                            setSampleObs((prev) => ({ ...prev, [row.key]: e.target.value }))
-                          }
-                          className="w-full px-3 py-2 rounded-lg bg-white dark:bg-[#170F20] text-[17px] text-[#1F1A24] dark:text-[#F5EEF9] leading-relaxed border border-transparent focus:border-[#9E5874] focus:outline-none resize-y"
-                        />
-                      ) : (
-                        <p className="text-[17px] text-[#1F1A24] dark:text-[#F5EEF9] leading-relaxed whitespace-pre-line">
-                          {sampleObs[row.key]}
-                        </p>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Box next to table: How to read this */}
-          <aside className="lg:col-span-4 rounded-2xl bg-[#F3EDF6] dark:bg-[#221630] border border-[#E3D5EB] dark:border-[#352445] p-6 space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-white dark:bg-[#170F20] border border-[#E3D5EB] dark:border-[#352445] text-[#9E5874] flex items-center justify-center shrink-0">
-                <BookOpen className="w-5 h-5" />
-              </div>
-              <h3 className="text-[20px] font-bold text-[#350948] dark:text-[#F5EEF9]">
-                How to read this
-              </h3>
-            </div>
-            <p className="text-[18px] text-[#1F1A24] dark:text-[#F5EEF9]">
-              2 strengths, 2 development points, 1 action. Notes are about the lesson, with an
-              example, and are never about the person.
-            </p>
-          </aside>
-        </div>
-      </section>
-
-      {/* SECTION 6: CHECKLIST */}
+      {/* SECTION 5: CHECKLIST */}
       <section
         id="Checklist"
         className="scroll-mt-28 lg:scroll-mt-20 bg-white dark:bg-[#170F20] rounded-2xl border border-[#E3D5EB] dark:border-[#352445] p-6 sm:p-8 lg:p-10 space-y-8"
