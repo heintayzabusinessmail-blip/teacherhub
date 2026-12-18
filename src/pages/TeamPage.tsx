@@ -120,7 +120,7 @@ export function TeamPage() {
 
   const handleSaveMyCard = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user || !myProfile || !canInteract) return;
+    if (!user || !myProfile || !isAdmin) return;
     if (!isAdmin && editMissingFields.length > 0) {
       setEditError(`Please fill in all required fields: ${editMissingFields.join(', ')}.`);
       return;
@@ -240,6 +240,7 @@ export function TeamPage() {
         title="Meet the YAO Teaching Team"
         inShort={PAGE_SUMMARIES.team}
         action={
+          isAdmin &&
           myProfile && (
             <button
               type="button"
@@ -532,30 +533,32 @@ export function TeamPage() {
                   </dl>
                 </div>
 
-                <div className="pt-3 border-t border-[#F0E6F5] dark:border-[#2E203D] flex items-center justify-between gap-2">
-                  {isMe && canInteract ? (
-                    <button
-                      type="button"
-                      onClick={openEditMyCard}
-                      className="w-full min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#F4EEF7] dark:bg-[#2A1D38] text-[#3B1050] dark:text-[#E8D5F5] text-xs font-semibold hover:bg-[#E8DCF0] transition-colors"
-                    >
-                      <Edit3 className="w-3.5 h-3.5" />
-                      Edit my card
-                    </button>
-                  ) : isAdmin ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setHelloTarget(teacher.displayName);
-                        setHelloText(`Hello ${teacher.displayName}! Excited to teach together at YAO.`);
-                      }}
-                      className="w-full min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#F4EEF7] dark:bg-[#2A1D38] text-[#3B1050] dark:text-[#E8D5F5] text-xs font-semibold hover:bg-[#3B1050] hover:text-white transition-colors"
-                    >
-                      <Heart className="w-3.5 h-3.5" />
-                      Say hello
-                    </button>
-                  ) : null}
-                </div>
+                {isAdmin && (
+                  <div className="pt-3 border-t border-[#F0E6F5] dark:border-[#2E203D] flex items-center justify-between gap-2">
+                    {isMe ? (
+                      <button
+                        type="button"
+                        onClick={openEditMyCard}
+                        className="w-full min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#F4EEF7] dark:bg-[#2A1D38] text-[#3B1050] dark:text-[#E8D5F5] text-xs font-semibold hover:bg-[#E8DCF0] transition-colors"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                        Edit my card
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setHelloTarget(teacher.displayName);
+                          setHelloText(`Hello ${teacher.displayName}! Excited to teach together at YAO.`);
+                        }}
+                        className="w-full min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#F4EEF7] dark:bg-[#2A1D38] text-[#3B1050] dark:text-[#E8D5F5] text-xs font-semibold hover:bg-[#3B1050] hover:text-white transition-colors"
+                      >
+                        <Heart className="w-3.5 h-3.5" />
+                        Say hello
+                      </button>
+                    )}
+                  </div>
+                )}
               </article>
             );
           })}
@@ -617,8 +620,8 @@ export function TeamPage() {
         </div>
       )}
 
-      {/* Edit My Card Modal */}
-      {editingMyCard && (
+      {/* Edit My Card Modal (Admin Only) */}
+      {isAdmin && editingMyCard && (
         <div
           className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
           onClick={() => setEditingMyCard(false)}

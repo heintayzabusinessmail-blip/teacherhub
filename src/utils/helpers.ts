@@ -1,12 +1,34 @@
 export const MYANMAR_TIME_ZONE = 'Asia/Yangon';
 export const MYANMAR_TIME_LABEL = 'Myanmar Time (MMT, UTC+06:30)';
 
+export function isValidHttpsUrl(raw?: string): boolean {
+  const trimmed = (raw || '').trim();
+  if (!trimmed || !trimmed.startsWith('https://')) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' && Boolean(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
+export function toSafeHttpsUrl(raw?: string): string | undefined {
+  const trimmed = (raw || '').trim();
+  if (!isValidHttpsUrl(trimmed)) return undefined;
+  return trimmed;
+}
+
 export function normalizeExternalUrl(raw?: string): string | undefined {
   const trimmed = (raw || '').trim();
   if (!trimmed) return undefined;
-  if (/^(javascript|data|vbscript):/i.test(trimmed)) return undefined;
-  if (/^https?:\/\//i.test(trimmed)) return trimmed;
-  return `https://${trimmed}`;
+  if (!trimmed.startsWith('https://')) return undefined;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:' || !parsed.hostname) return undefined;
+    return trimmed;
+  } catch {
+    return undefined;
+  }
 }
 
 export function getGmailComposeUrl(args: {

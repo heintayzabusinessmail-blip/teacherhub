@@ -62,6 +62,7 @@ const MOOD_OPTIONS: Array<{
 export function MyMonth1Page({ onNavigate }: MyMonth1PageProps) {
   const {
     user,
+    isAdmin,
     canInteract,
     myProfile,
     oneToOneSlots,
@@ -203,7 +204,7 @@ export function MyMonth1Page({ onNavigate }: MyMonth1PageProps) {
   };
 
   const handleDeleteCheckin = async (checkinId: string) => {
-    if (!user || !canInteract) return;
+    if (!user || !isAdmin) return;
     try {
       await deleteDoc(doc(db, 'teachers', user.uid, 'weeklyCheckins', checkinId));
     } catch (err) {
@@ -452,7 +453,7 @@ export function MyMonth1Page({ onNavigate }: MyMonth1PageProps) {
                           </span>
                         )}
                       </div>
-                      {canInteract && (
+                      {isAdmin && (
                         <button
                           type="button"
                           onClick={() => handleDeleteCheckin(entry.id)}

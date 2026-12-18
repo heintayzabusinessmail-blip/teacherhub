@@ -31,7 +31,8 @@ import { BOOTSTRAPPED_ADMIN_EMAIL, db, handleFirestoreError, OperationType } fro
 import { useHub } from '../context/HubContext';
 import { PAGE_SUMMARIES } from '../content/planContent';
 import { PageHeader } from '../components/PageHeader';
-import { getEmbedPreviewUrl, parseResourcesCsv } from '../utils/helpers';
+import { PageAttachedLinks } from '../components/PageAttachedLinks';
+import { getEmbedPreviewUrl, parseResourcesCsv, toSafeHttpsUrl } from '../utils/helpers';
 import { notifyAdminOfTeacherAction } from '../utils/notifications';
 import type { ResourceItem } from '../types';
 
@@ -548,7 +549,8 @@ export function ResourcesPage() {
         <div className="space-y-4">
           {filteredResources.map((r) => {
             const state = myResourceStates[r.id];
-            const embed = getEmbedPreviewUrl(r.url);
+            const safeUrl = toSafeHttpsUrl(r.url);
+            const embed = getEmbedPreviewUrl(safeUrl || '');
             const showPreview = previewId === r.id && embed.kind === 'iframe';
             const showNote = noteOpenId === r.id;
             const showRateComment = ratingCommentOpenId === r.id;
@@ -587,16 +589,26 @@ export function ResourcesPage() {
                   </div>
 
                   <div className="flex flex-wrap sm:flex-col items-stretch sm:items-end gap-2 shrink-0">
-                    <a
-                      href={r.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={() => handleOpenResource(r)}
-                      className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#3B1050] hover:bg-[#4E1869] text-white text-xs font-semibold whitespace-nowrap"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                      Open resource
-                    </a>
+                    {safeUrl ? (
+                      <a
+                        href={safeUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => handleOpenResource(r)}
+                        className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#3B1050] hover:bg-[#4E1869] text-white text-xs font-semibold whitespace-nowrap"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        Open resource
+                      </a>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled
+                        className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#E8E2ED] dark:bg-[#2A2035] text-[#6B5A7A] dark:text-[#9D8AAD] text-xs font-semibold whitespace-nowrap cursor-not-allowed"
+                      >
+                        Coming soon
+                      </button>
+                    )}
                     {embed.kind === 'iframe' && (
                       <button
                         type="button"
@@ -629,81 +641,85 @@ export function ResourcesPage() {
                 {/* Action Bar: Bookmark, I used this, Rate, My Note, Admin Edit/Delete */}
                 <div className="pt-3 border-t border-[#F0E6F5] dark:border-[#2E203D] flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => upsertState(r.id, { bookmarked: !state?.bookmarked })}
-                      className={`min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
-                        state?.bookmarked
-                          ? 'bg-[#3B1050] text-white'
-                          : 'bg-[#F4EEF7] dark:bg-[#2A1D38] text-[#3B1050] dark:text-[#E8D5F5]'
-                      }`}
-                    >
-                      {state?.bookmarked ? (
-                        <BookmarkCheck className="w-3.5 h-3.5" />
-                      ) : (
-                        <Bookmark className="w-3.5 h-3.5" />
-                      )}
-                      {state?.bookmarked ? 'Bookmarked' : 'Bookmark'}
-                    </button>
+                    {canInteract && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => upsertState(r.id, { bookmarked: !state?.bookmarked })}
+                          className={`min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
+                            state?.bookmarked
+                              ? 'bg-[#3B1050] text-white'
+                              : 'bg-[#F4EEF7] dark:bg-[#2A1D38] text-[#3B1050] dark:text-[#E8D5F5]'
+                          }`}
+                        >
+                          {state?.bookmarked ? (
+                            <BookmarkCheck className="w-3.5 h-3.5" />
+                          ) : (
+                            <Bookmark className="w-3.5 h-3.5" />
+                          )}
+                          {state?.bookmarked ? 'Bookmarked' : 'Bookmark'}
+                        </button>
 
-                    <button
-                      type="button"
-                      onClick={() => handleToggleUsed(r)}
-                      className={`min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
-                        state?.used
-                          ? 'bg-emerald-700 text-white'
-                          : 'bg-[#F4EEF7] dark:bg-[#2A1D38] text-[#3B1050] dark:text-[#E8D5F5]'
-                      }`}
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      {state?.used ? 'I used this ✓' : 'I used this'}
-                      <span className="tabular-nums opacity-80">({r.usedCount || 0})</span>
-                    </button>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleUsed(r)}
+                          className={`min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
+                            state?.used
+                              ? 'bg-emerald-700 text-white'
+                              : 'bg-[#F4EEF7] dark:bg-[#2A1D38] text-[#3B1050] dark:text-[#E8D5F5]'
+                          }`}
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          {state?.used ? 'I used this ✓' : 'I used this'}
+                          <span className="tabular-nums opacity-80">({r.usedCount || 0})</span>
+                        </button>
 
-                    <div className="inline-flex items-center rounded-xl bg-[#F4EEF7] dark:bg-[#2A1D38] p-0.5">
-                      <button
-                        type="button"
-                        onClick={() => handleRate(r, 'up')}
-                        className={`min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold ${
-                          state?.rating === 'up'
-                            ? 'bg-white dark:bg-[#3B1050] text-[#3B1050] dark:text-white shadow-xs'
-                            : 'text-[#5A4A66] dark:text-[#BBAAC9]'
-                        }`}
-                        aria-label="Thumbs up"
-                      >
-                        <ThumbsUp className="w-3.5 h-3.5" />
-                        <span className="tabular-nums">{r.thumbsUp || 0}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleRate(r, 'down')}
-                        className={`min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold ${
-                          state?.rating === 'down'
-                            ? 'bg-white dark:bg-[#3B1050] text-[#3B1050] dark:text-white shadow-xs'
-                            : 'text-[#5A4A66] dark:text-[#BBAAC9]'
-                        }`}
-                        aria-label="Thumbs down"
-                      >
-                        <ThumbsDown className="w-3.5 h-3.5" />
-                        <span className="tabular-nums">{r.thumbsDown || 0}</span>
-                      </button>
-                    </div>
+                        <div className="inline-flex items-center rounded-xl bg-[#F4EEF7] dark:bg-[#2A1D38] p-0.5">
+                          <button
+                            type="button"
+                            onClick={() => handleRate(r, 'up')}
+                            className={`min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold ${
+                              state?.rating === 'up'
+                                ? 'bg-white dark:bg-[#3B1050] text-[#3B1050] dark:text-white shadow-xs'
+                                : 'text-[#5A4A66] dark:text-[#BBAAC9]'
+                            }`}
+                            aria-label="Thumbs up"
+                          >
+                            <ThumbsUp className="w-3.5 h-3.5" />
+                            <span className="tabular-nums">{r.thumbsUp || 0}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRate(r, 'down')}
+                            className={`min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold ${
+                              state?.rating === 'down'
+                                ? 'bg-white dark:bg-[#3B1050] text-[#3B1050] dark:text-white shadow-xs'
+                                : 'text-[#5A4A66] dark:text-[#BBAAC9]'
+                            }`}
+                            aria-label="Thumbs down"
+                          >
+                            <ThumbsDown className="w-3.5 h-3.5" />
+                            <span className="tabular-nums">{r.thumbsDown || 0}</span>
+                          </button>
+                        </div>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (showNote) {
-                          setNoteOpenId(null);
-                        } else {
-                          setNoteDraft(state?.personalNote || '');
-                          setNoteOpenId(r.id);
-                        }
-                      }}
-                      className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F4EEF7] dark:bg-[#2A1D38] text-[#3B1050] dark:text-[#E8D5F5] text-xs font-semibold"
-                    >
-                      <StickyNote className="w-3.5 h-3.5" />
-                      My note
-                    </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (showNote) {
+                              setNoteOpenId(null);
+                            } else {
+                              setNoteDraft(state?.personalNote || '');
+                              setNoteOpenId(r.id);
+                            }
+                          }}
+                          className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F4EEF7] dark:bg-[#2A1D38] text-[#3B1050] dark:text-[#E8D5F5] text-xs font-semibold"
+                        >
+                          <StickyNote className="w-3.5 h-3.5" />
+                          My note
+                        </button>
+                      </>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-3 text-xs text-[#7A6888] dark:text-[#9D8AAD] tabular-nums">
@@ -1001,6 +1017,7 @@ export function ResourcesPage() {
           </form>
         </div>
       )}
+      <PageAttachedLinks page="Resource Library" />
     </div>
   );
 }

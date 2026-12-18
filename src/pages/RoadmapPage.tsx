@@ -31,6 +31,7 @@ import {
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { useHub } from '../context/HubContext';
 import { PageHeader } from '../components/PageHeader';
+import { PageAttachedLinks } from '../components/PageAttachedLinks';
 import { downloadRoadmapPdf } from '../utils/pdfExport';
 import type { CurriculumComment, CurriculumMapDoc, SyllabusEntry, SyllabusStatus } from '../types';
 
@@ -1042,7 +1043,7 @@ export function RoadmapPage() {
         ) : (
           <div className="grid md:grid-cols-2 gap-4">
             {filteredSyllabusEntries.map((entry) => {
-              const canEdit = isAdmin || entry.teacherUid === user?.uid;
+              const canEdit = isAdmin;
               const meta = STATUS_META[entry.status] || STATUS_META.on_track;
               const hasGap =
                 entry.status === 'needs_materials' || entry.materialsGap.trim().length > 0;
@@ -1169,6 +1170,8 @@ export function RoadmapPage() {
           </div>
         )}
       </section>
+
+      <PageAttachedLinks page="6-Month Roadmap" />
     </div>
   );
 }

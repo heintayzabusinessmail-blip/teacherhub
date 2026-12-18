@@ -19,6 +19,7 @@ import { db, handleFirestoreError, OperationType } from '../firebase';
 import { useHub } from '../context/HubContext';
 import { PAGE_SUMMARIES } from '../content/planContent';
 import { PageHeader } from '../components/PageHeader';
+import { PageAttachedLinks } from '../components/PageAttachedLinks';
 import { downloadIcsEvent, formatLocalDateTime, normalizeExternalUrl } from '../utils/helpers';
 import type { NavTab } from '../types';
 
@@ -561,6 +562,8 @@ export function HomePage({ onNavigate }: HomePageProps) {
           )}
         </section>
       </div>
+
+      <PageAttachedLinks page="Home" />
     </div>
   );
 }

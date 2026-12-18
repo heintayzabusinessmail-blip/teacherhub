@@ -1,6 +1,6 @@
 import type { Timestamp } from 'firebase/firestore';
 
-export type UserRole = 'admin' | 'teacher' | 'viewer';
+export type UserRole = 'admin' | 'founder' | 'teacher' | 'viewer';
 
 export type NavTab =
   | 'home'
@@ -412,6 +412,27 @@ export interface LessonObsHubDoc {
   link6: string;
   link7: string;
   lastUpdatedDate: string;
+  updatedBy: string;
+  updatedAt?: Timestamp | null;
+}
+
+export interface UserAccountDoc {
+  uid: string;
+  email: string;
+  displayName: string;
+  role: UserRole;
+  photoUrl: string;
+  updatedBy: string;
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
+}
+
+export interface SiteLinkDoc {
+  id: string;
+  label: string;
+  url: string;
+  page: string;
+  description: string;
   updatedBy: string;
   updatedAt?: Timestamp | null;
 }

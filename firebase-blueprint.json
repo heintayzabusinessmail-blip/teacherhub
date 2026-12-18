@@ -6,7 +6,7 @@
       "type": "object",
       "properties": {
         "email": { "type": "string", "maxLength": 200 },
-        "role": { "type": "string", "enum": ["admin", "teacher", "viewer"] },
+        "role": { "type": "string", "enum": ["admin", "founder", "teacher", "viewer"] },
         "displayName": { "type": "string", "maxLength": 120 },
         "addedBy": { "type": "string", "maxLength": 128 },
         "isSample": { "type": "boolean" },
@@ -664,7 +664,7 @@
         "uid": { "type": "string", "maxLength": 128 },
         "email": { "type": "string", "maxLength": 200 },
         "displayName": { "type": "string", "maxLength": 120 },
-        "role": { "type": "string", "enum": ["admin", "teacher", "viewer"] },
+        "role": { "type": "string", "enum": ["admin", "founder", "teacher", "viewer"] },
         "photoUrl": { "type": "string", "maxLength": 150000 },
         "isOnline": { "type": "boolean" },
         "currentTab": { "type": "string", "maxLength": 40 },
@@ -711,6 +711,37 @@
         "updatedBy",
         "updatedAt"
       ]
+    },
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Authoritative user account and RBAC role document (admin, founder, teacher, viewer) stored at users/{uid}. Strictly PII-isolated (owner + admin readable; only admin can change role).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["admin", "founder", "teacher", "viewer"] },
+        "photoUrl": { "type": "string", "maxLength": 150000 },
+        "updatedBy": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "photoUrl", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "SiteLink": {
+      "title": "SiteLink",
+      "description": "Admin-managed HTTPS external link attached to a Hub page. Readable by all signed-in users; writable only by users/{uid}.role == admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "label": { "type": "string", "maxLength": 180 },
+        "url": { "type": "string", "maxLength": 600, "pattern": "^(|https://.+)$" },
+        "page": { "type": "string", "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 400 },
+        "updatedBy": { "type": "string", "maxLength": 120 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "label", "url", "page", "description", "updatedBy", "updatedAt"]
     }
   },
   "firestore": {
@@ -821,6 +852,14 @@
     "/lessonObsHub/{docId}": {
       "schema": { "$ref": "#/entities/LessonObsHub" },
       "description": "Shared links and last-updated date for the YAO Lesson Planning and Observation Hub."
+    },
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Authoritative per-user role (admin, founder, teacher, viewer) and account metadata."
+    },
+    "/siteLinks/{linkId}": {
+      "schema": { "$ref": "#/entities/SiteLink" },
+      "description": "Admin-managed HTTPS links attached to pages across the YAO English Teacher Hub."
     }
   }
 }

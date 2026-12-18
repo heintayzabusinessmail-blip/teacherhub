@@ -54,6 +54,7 @@ import { notifyAdminOfTeacherAction } from '../utils/notifications';
 import { dispatchPreviewMeetingToast } from '../components/MeetingReminderToast';
 import { MeetingsCalendar } from '../components/MeetingsCalendar';
 import { OneToOneInviteModal } from '../components/OneToOneInviteModal';
+import { PageAttachedLinks } from '../components/PageAttachedLinks';
 import type { MeetingAgendaItem, NavTab } from '../types';
 
 interface MeetingsPageProps {
@@ -142,9 +143,7 @@ export function MeetingsPage({ onNavigate }: MeetingsPageProps) {
     if (!user || !isAdmin) return;
     setSavingInfo(true);
     try {
-      const rawZoom = infoZoomLink.trim();
-      const normalizedZoom =
-        rawZoom && !/^https?:\/\//i.test(rawZoom) ? `https://${rawZoom}` : rawZoom;
+      const normalizedZoom = normalizeExternalUrl(infoZoomLink) || '';
       await setDoc(doc(db, 'weeklyMeetingInfo', 'current'), {
         confirmedSlot: 'custom',
         customTimeLabel: MONDAY_ACADEMIC_TIME_LABEL,
@@ -217,7 +216,7 @@ export function MeetingsPage({ onNavigate }: MeetingsPageProps) {
   };
 
   const handleDeleteAgendaItem = async (id: string) => {
-    if (!canInteract) return;
+    if (!isAdmin) return;
     try {
       await deleteDoc(doc(db, 'meetingAgendaItems', id));
     } catch (err) {
@@ -622,9 +621,7 @@ export function MeetingsPage({ onNavigate }: MeetingsPageProps) {
               </p>
             ) : (
               <ul className="space-y-2">
-                {meetingAgendaItems.map((item) => {
-                  const isMine = item.authorUid === user?.uid;
-                  return (
+                {meetingAgendaItems.map((item) => (
                     <li
                       key={item.id}
                       className={`p-3.5 rounded-xl border flex items-start justify-between gap-3 ${
@@ -664,8 +661,8 @@ export function MeetingsPage({ onNavigate }: MeetingsPageProps) {
                         )}
                       </div>
 
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        {isAdmin && (
+                      {isAdmin && (
+                        <div className="flex items-center gap-1.5 shrink-0">
                           <button
                             type="button"
                             onClick={() => handleToggleAgendaStatus(item)}
@@ -674,8 +671,6 @@ export function MeetingsPage({ onNavigate }: MeetingsPageProps) {
                             <Check className="w-3 h-3" />
                             {item.status === 'open' ? 'Done' : 'Reopen'}
                           </button>
-                        )}
-                        {(isAdmin || isMine) && (
                           <button
                             type="button"
                             onClick={() => handleDeleteAgendaItem(item.id)}
@@ -684,11 +679,10 @@ export function MeetingsPage({ onNavigate }: MeetingsPageProps) {
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
-                        )}
-                      </div>
+                        </div>
+                      )}
                     </li>
-                  );
-                })}
+                ))}
               </ul>
             )}
           </div>
@@ -981,6 +975,8 @@ export function MeetingsPage({ onNavigate }: MeetingsPageProps) {
           </div>
         )}
       </section>
+
+      <PageAttachedLinks page="Meetings" />
 
       <OneToOneInviteModal
         slot={activeInviteSlot}

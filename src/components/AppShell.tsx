@@ -65,8 +65,9 @@ export function AppShell({ activeTab, onSelectTab, children }: AppShellProps) {
   const {
     myProfile,
     user,
-    isPrimaryOwner,
+    role,
     isAdmin,
+    isFounder,
     isViewer,
     darkMode,
     toggleDarkMode,
@@ -77,7 +78,9 @@ export function AppShell({ activeTab, onSelectTab, children }: AppShellProps) {
 
   const visibleItems = ALL_NAV_ITEMS.filter((item) => item.group !== 'admin' || isAdmin);
   const displayName =
-    myProfile?.displayName || user?.displayName || (isViewer ? 'Guest Viewer' : 'YAO Teacher');
+    myProfile?.displayName ||
+    user?.displayName ||
+    (isFounder ? 'YAO Founder' : isViewer ? 'Guest Viewer' : 'YAO Teacher');
 
   const handleNavClick = (tab: NavTab) => {
     onSelectTab(tab);
@@ -167,13 +170,13 @@ export function AppShell({ activeTab, onSelectTab, children }: AppShellProps) {
                 {displayName}
               </p>
               <p className="text-[11px] text-[#5A4A66] dark:text-[#BBAAC9]">
-                {isPrimaryOwner
-                  ? 'Owner · Full Edit'
-                  : isAdmin
-                    ? 'Editor · Full Edit'
-                    : isViewer
-                      ? 'View Only'
-                      : 'YAO Teacher'}
+                {role === 'admin'
+                  ? 'Admin'
+                  : role === 'founder'
+                    ? 'Founder · View Only'
+                    : role === 'teacher'
+                      ? 'Teacher'
+                      : 'Viewer · View Only'}
               </p>
             </div>
           </div>
@@ -258,13 +261,15 @@ export function AppShell({ activeTab, onSelectTab, children }: AppShellProps) {
 
         <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 pb-24 lg:pb-12">
           <NotificationBar onSelectTab={handleNavClick} />
-          {isViewer && (
+          {(isViewer || isFounder) && (
             <div className="mb-5 px-4 py-2.5 rounded-xl bg-white dark:bg-[#1F1629] border border-[#E5D9EC] dark:border-[#332442] flex items-center gap-2.5 text-xs text-[#5A4A66] dark:text-[#C5B4D4] no-print">
               <Eye className="w-4 h-4 text-[#A8567F] shrink-0" />
               <span>
-                <strong className="text-[#1F122B] dark:text-[#F5EEF9]">View-only access:</strong>{' '}
-                You can read all pages and download PDFs, and cannot edit, post, or submit
-                anything.
+                <strong className="text-[#1F122B] dark:text-[#F5EEF9]">
+                  {isFounder ? 'Founder read-only view:' : 'View-only access:'}
+                </strong>{' '}
+                You can browse all pages and open shared resources. Only the Admin can edit links or
+                content.
               </span>
             </div>
           )}

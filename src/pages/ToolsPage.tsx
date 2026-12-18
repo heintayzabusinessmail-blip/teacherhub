@@ -18,7 +18,8 @@ import { db, handleFirestoreError, OperationType } from '../firebase';
 import { useHub } from '../context/HubContext';
 import { COPY_USE_TOOLS, PAGE_SUMMARIES } from '../content/planContent';
 import { PageHeader } from '../components/PageHeader';
-import { formatLocalDateTime } from '../utils/helpers';
+import { PageAttachedLinks } from '../components/PageAttachedLinks';
+import { formatLocalDateTime, isValidHttpsUrl, toSafeHttpsUrl } from '../utils/helpers';
 import { notifyAdminOfTeacherAction } from '../utils/notifications';
 import { downloadTemplatePdf } from '../utils/pdfExport';
 import type { LessonPlanSubmission } from '../types';
@@ -104,6 +105,12 @@ export function ToolsPage() {
       'YAO Teacher'
     ).slice(0, 120);
 
+    const trimmedPlanUrl = lpUrl.trim();
+    if (trimmedPlanUrl && !isValidHttpsUrl(trimmedPlanUrl)) {
+      setPlanSavedMsg('Please enter a valid link starting with https:// (or leave it empty).');
+      return;
+    }
+
     setSubmittingPlan(true);
     setPlanSavedMsg('');
     try {
@@ -115,7 +122,7 @@ export function ToolsPage() {
         weekLabel: lpWeek.slice(0, 60),
         lessonObjective: trimmedObj,
         stagesSummary: lpStages.trim().slice(0, 2000),
-        planUrl: lpUrl.trim().slice(0, 600),
+        planUrl: trimmedPlanUrl.slice(0, 600),
         status: 'submitted',
         coordinatorFeedback: '',
         reviewedBy: '',
@@ -165,7 +172,7 @@ export function ToolsPage() {
   };
 
   const handleDeleteLessonPlan = async (planId: string) => {
-    if (!canInteract) return;
+    if (!isAdmin) return;
     try {
       await deleteDoc(doc(db, 'lessonPlans', planId));
     } catch (err) {
@@ -365,7 +372,7 @@ export function ToolsPage() {
               {visiblePlans.map((plan) => {
                 const createdIso = plan.createdAt?.toDate?.()?.toISOString();
                 const draft = feedbackDrafts[plan.id] ?? plan.coordinatorFeedback ?? '';
-                const isMine = plan.teacherUid === user?.uid;
+                const safePlanUrl = toSafeHttpsUrl(plan.planUrl);
 
                 return (
                   <article
@@ -405,9 +412,9 @@ export function ToolsPage() {
                       </div>
 
                       <div className="flex items-center gap-2">
-                        {plan.planUrl && (
+                        {safePlanUrl && (
                           <a
-                            href={plan.planUrl}
+                            href={safePlanUrl}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="min-h-[34px] inline-flex items-center gap-1 px-3 py-1 rounded-xl bg-white dark:bg-[#1F1629] border border-[#E5D9EC] dark:border-[#332442] text-xs font-semibold text-[#3B1050] dark:text-[#E8D5F5]"
@@ -416,7 +423,7 @@ export function ToolsPage() {
                             <ExternalLink className="w-3 h-3" />
                           </a>
                         )}
-                        {(isAdmin || isMine) && (
+                        {isAdmin && (
                           <button
                             type="button"
                             onClick={() => handleDeleteLessonPlan(plan.id)}
@@ -572,6 +579,8 @@ export function ToolsPage() {
           );
         })}
       </div>
+
+      <PageAttachedLinks page="Lesson Plans & Tools" />
     </div>
   );
 }

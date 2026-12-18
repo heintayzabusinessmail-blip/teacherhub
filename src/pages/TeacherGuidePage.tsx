@@ -19,6 +19,7 @@ import {
 import { useHub } from '../context/HubContext';
 import { PAGE_SUMMARIES } from '../content/planContent';
 import { PageHeader } from '../components/PageHeader';
+import { PageAttachedLinks } from '../components/PageAttachedLinks';
 import type { NavTab } from '../types';
 
 interface TeacherGuidePageProps {
@@ -618,6 +619,8 @@ export function TeacherGuidePage({ onNavigate }: TeacherGuidePageProps) {
           })}
         </div>
       </section>
+
+      <PageAttachedLinks page="How to Use Website" />
     </div>
   );
 }

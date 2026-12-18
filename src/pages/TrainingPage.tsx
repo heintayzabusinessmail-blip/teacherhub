@@ -28,6 +28,7 @@ import { db, handleFirestoreError, OperationType } from '../firebase';
 import { useHub } from '../context/HubContext';
 import { PAGE_SUMMARIES } from '../content/planContent';
 import { PageHeader } from '../components/PageHeader';
+import { PageAttachedLinks } from '../components/PageAttachedLinks';
 import {
   downloadIcsEvent,
   formatLocalDateTime,
@@ -36,6 +37,7 @@ import {
   getViewerTimeZone,
   isoToMyanmarInput,
   myanmarInputToIso,
+  toSafeHttpsUrl,
 } from '../utils/helpers';
 import type { TrainingSession } from '../types';
 
@@ -269,7 +271,10 @@ export function TrainingPage() {
             const goingCount = responses.filter((r) => r.rsvp === 'going').length;
             const reflections = responses.filter((r) => r.reflection.trim().length > 0);
             const myRes = getMyResponse(session.id);
-            const embedRec = getEmbedPreviewUrl(session.recordingUrl);
+            const safeZoomLink = toSafeHttpsUrl(session.zoomLink);
+            const safeMaterialsUrl = toSafeHttpsUrl(session.materialsUrl);
+            const safeRecordingUrl = toSafeHttpsUrl(session.recordingUrl);
+            const embedRec = getEmbedPreviewUrl(safeRecordingUrl || '');
             const isFbOpen = feedbackOpenId === session.id;
 
             return (
@@ -320,9 +325,9 @@ export function TrainingPage() {
                 {/* Links + RSVP Row */}
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#F0E6F5] dark:border-[#2E203D]">
                   <div className="flex flex-wrap items-center gap-2">
-                    {session.zoomLink && (
+                    {safeZoomLink && (
                       <a
-                        href={session.zoomLink}
+                        href={safeZoomLink}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="min-h-[42px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#3B1050] hover:bg-[#4E1869] text-white text-xs font-semibold"
@@ -331,9 +336,9 @@ export function TrainingPage() {
                         Join Zoom
                       </a>
                     )}
-                    {session.materialsUrl && (
+                    {safeMaterialsUrl && (
                       <a
-                        href={session.materialsUrl}
+                        href={safeMaterialsUrl}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="min-h-[42px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E5D9EC] dark:border-[#332442] text-xs font-semibold text-[#3B1050] dark:text-[#E8D5F5]"
@@ -342,7 +347,7 @@ export function TrainingPage() {
                         Workshop materials
                       </a>
                     )}
-                    {session.recordingUrl && (
+                    {safeRecordingUrl && (
                       <button
                         type="button"
                         onClick={() =>
@@ -429,30 +434,37 @@ export function TrainingPage() {
                         >
                           Cannot come
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (isFbOpen) {
-                              setFeedbackOpenId(null);
-                            } else {
-                              setFbUseful(myRes?.feedbackUseful || 5);
-                              setFbClear(myRes?.feedbackClear || 5);
-                              setFbComment(myRes?.feedbackComment || '');
-                              setFeedbackOpenId(session.id);
-                            }
-                          }}
-                          className="min-h-[40px] inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl border border-[#E5D9EC] dark:border-[#332442] text-xs font-semibold"
-                        >
-                          <Star className="w-3.5 h-3.5 text-[#A8567F]" />
-                          {myRes?.feedbackUseful ? 'Edit feedback' : '3-question feedback'}
-                        </button>
+                        {myRes?.feedbackUseful ? (
+                          <span className="min-h-[40px] inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl border border-[#E5D9EC] dark:border-[#332442] text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                            <Check className="w-3.5 h-3.5" />
+                            Feedback sent
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (isFbOpen) {
+                                setFeedbackOpenId(null);
+                              } else {
+                                setFbUseful(5);
+                                setFbClear(5);
+                                setFbComment('');
+                                setFeedbackOpenId(session.id);
+                              }
+                            }}
+                            className="min-h-[40px] inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl border border-[#E5D9EC] dark:border-[#332442] text-xs font-semibold"
+                          >
+                            <Star className="w-3.5 h-3.5 text-[#A8567F]" />
+                            3-question feedback
+                          </button>
+                        )}
                       </>
                     )}
                   </div>
                 </div>
 
                 {/* Recording Preview */}
-                {videoOpenId === session.id && session.recordingUrl && (
+                {videoOpenId === session.id && safeRecordingUrl && (
                   <div className="rounded-xl overflow-hidden border border-[#E5D9EC] dark:border-[#332442]">
                     {embedRec.kind === 'iframe' ? (
                       <iframe
@@ -464,7 +476,7 @@ export function TrainingPage() {
                     ) : (
                       <div className="p-4 text-sm">
                         <a
-                          href={session.recordingUrl}
+                          href={safeRecordingUrl}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="text-[#3B1050] dark:text-[#E2B8D0] font-semibold underline"
@@ -788,6 +800,7 @@ export function TrainingPage() {
           </form>
         </div>
       )}
+      <PageAttachedLinks page="Training" />
     </div>
   );
 }

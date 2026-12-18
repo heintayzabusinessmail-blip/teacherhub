@@ -5,6 +5,7 @@ import {
   collectionGroup,
   doc,
   getDoc,
+  getDocs,
   onSnapshot,
   query,
   serverTimestamp,
@@ -39,18 +40,21 @@ import type {
   ObservationDoc,
   OneToOneSlot,
   ResourceItem,
+  SiteLinkDoc,
   SyllabusEntry,
   TeacherProfile,
   TeacherResourceState,
   TeacherWeeklyCheckin,
   TrainingResponse,
   TrainingSession,
+  UserAccountDoc,
   UserPresenceDoc,
   UserRole,
   WeeklyMeetingInfo,
   WelcomePackItem,
   WelcomeProgressDoc,
 } from '../types';
+import { DEFAULT_SITE_LINKS, mergeWithDefaultSiteLinks } from '../content/siteLinksDefaults';
 
 interface HubContextValue {
   user: User | null;
@@ -61,6 +65,7 @@ interface HubContextValue {
   role: UserRole;
   isPrimaryOwner: boolean;
   isAdmin: boolean;
+  isFounder: boolean;
   isViewer: boolean;
   canInteract: boolean;
   myProfile: TeacherProfile | null;
@@ -100,6 +105,8 @@ interface HubContextValue {
   myWelcomeProgress: WelcomeProgressDoc | null;
   lessonPlans: LessonPlanSubmission[];
   lessonObsHub: LessonObsHubDoc | null;
+  siteLinks: SiteLinkDoc[];
+  users: UserAccountDoc[];
   userPresences: UserPresenceDoc[];
   reportActiveTab: (tab: string) => void;
   hasSampleData: boolean;
@@ -159,9 +166,12 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
   const [myWelcomeProgress, setMyWelcomeProgress] = useState<WelcomeProgressDoc | null>(null);
   const [lessonPlans, setLessonPlans] = useState<LessonPlanSubmission[]>([]);
   const [lessonObsHub, setLessonObsHub] = useState<LessonObsHubDoc | null>(null);
+  const [rawSiteLinks, setRawSiteLinks] = useState<SiteLinkDoc[]>([]);
+  const [users, setUsers] = useState<UserAccountDoc[]>([]);
   const [userPresences, setUserPresences] = useState<UserPresenceDoc[]>([]);
   const activeTabRef = useRef<string>('home');
   const presenceDocExistsRef = useRef<boolean>(false);
+  const siteLinksSeededRef = useRef<boolean>(false);
 
   // Apply dark mode class to <html>
   useEffect(() => {
@@ -194,9 +204,23 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
       });
   }, []);
 
-  // Auth listener + allowlist verification
+  // Auth listener + authoritative users/{uid}.role verification & live sync
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, async (firebaseUser) => {
+    let unsubUserDoc: (() => void) | null = null;
+
+    const normalizeRole = (raw: unknown): UserRole => {
+      if (raw === 'admin' || raw === 'founder' || raw === 'teacher' || raw === 'viewer') {
+        return raw;
+      }
+      return 'viewer';
+    };
+
+    const unsubAuth = onAuthStateChanged(auth, async (firebaseUser) => {
+      if (unsubUserDoc) {
+        unsubUserDoc();
+        unsubUserDoc = null;
+      }
+
       setUser(firebaseUser);
       if (!firebaseUser || !firebaseUser.email) {
         setIsAllowed(false);
@@ -207,44 +231,88 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
       }
 
       const lowerEmail = firebaseUser.email.toLowerCase();
-      if (lowerEmail === BOOTSTRAPPED_ADMIN_EMAIL) {
-        setIsAllowed(true);
-        setRole('admin');
-        setAuthLoading(false);
-        return;
-      }
+      const isBootstrapOwner = lowerEmail === BOOTSTRAPPED_ADMIN_EMAIL;
+      const userRef = doc(db, 'users', firebaseUser.uid);
 
       try {
-        const key = emailToKey(lowerEmail);
-        const allowSnap = await getDoc(doc(db, 'allowlist', key));
-        if (allowSnap.exists()) {
-          const data = allowSnap.data();
-          setIsAllowed(true);
-          setRole(
-            data.role === 'admin'
-              ? 'admin'
-              : data.role === 'teacher'
-                ? 'teacher'
-                : 'viewer'
-          );
+        const userSnap = await getDoc(userRef);
+        if (!userSnap.exists()) {
+          let initialRole: UserRole = isBootstrapOwner ? 'admin' : 'viewer';
+          if (!isBootstrapOwner) {
+            try {
+              const allowSnap = await getDoc(doc(db, 'allowlist', emailToKey(lowerEmail)));
+              if (allowSnap.exists()) {
+                const preRole = normalizeRole(allowSnap.data().role);
+                if (preRole === 'founder' || preRole === 'teacher' || preRole === 'viewer') {
+                  initialRole = preRole;
+                }
+              }
+            } catch {
+              // Default strictly to viewer if allowlist lookup is unavailable
+            }
+          }
+
+          await setDoc(userRef, {
+            uid: firebaseUser.uid,
+            email: lowerEmail.slice(0, 200),
+            displayName: (
+              firebaseUser.displayName ||
+              lowerEmail.split('@')[0] ||
+              'YAO User'
+            ).slice(0, 120),
+            role: initialRole,
+            photoUrl: (firebaseUser.photoURL || '').slice(0, 150000),
+            updatedBy: isBootstrapOwner ? 'system' : '',
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+          setRole(initialRole);
         } else {
-          // Anyone signing in without being added by Tr Hein gets strictly View-Only access
-          setIsAllowed(true);
-          setRole('viewer');
+          const data = userSnap.data();
+          const savedRole = isBootstrapOwner ? 'admin' : normalizeRole(data.role);
+          setRole(savedRole);
+          if (isBootstrapOwner && data.role !== 'admin') {
+            await updateDoc(userRef, {
+              role: 'admin',
+              updatedBy: 'system',
+              updatedAt: serverTimestamp(),
+            });
+          }
         }
-      } catch (err) {
-        console.error('Allowlist check error:', err);
+
         setIsAllowed(true);
-        setRole('viewer');
+
+        // Live listener so admin role changes in Admin portal > Users reflect immediately
+        unsubUserDoc = onSnapshot(
+          userRef,
+          (snap) => {
+            if (snap.exists()) {
+              const nextRole = isBootstrapOwner ? 'admin' : normalizeRole(snap.data().role);
+              setRole(nextRole);
+            }
+          },
+          (err) => {
+            console.warn('User role listener warning:', err);
+          }
+        );
+      } catch (err) {
+        console.error('User account verification error:', err);
+        setIsAllowed(true);
+        setRole(isBootstrapOwner ? 'admin' : 'viewer');
       } finally {
         setAuthLoading(false);
       }
     });
-    return () => unsub();
+
+    return () => {
+      if (unsubUserDoc) unsubUserDoc();
+      unsubAuth();
+    };
   }, []);
 
   const isPrimaryOwner = user?.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL;
   const isAdmin = role === 'admin';
+  const isFounder = role === 'founder';
   const isViewer = role === 'viewer';
   const canInteract = role === 'admin' || role === 'teacher';
 
@@ -278,8 +346,11 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
       setMyWelcomeProgress(null);
       setLessonPlans([]);
       setLessonObsHub(null);
+      setRawSiteLinks([]);
+      setUsers([]);
       setUserPresences([]);
       presenceDocExistsRef.current = false;
+      siteLinksSeededRef.current = false;
       setProfileLoaded(false);
       setSyncError(null);
       return;
@@ -690,6 +761,20 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
       );
       unsubs.push(
         onSnapshot(
+          collection(db, 'users'),
+          (snap) => {
+            const list = snap.docs.map((d) => ({
+              ...(d.data() as UserAccountDoc),
+              uid: d.id,
+            }));
+            list.sort((a, b) => a.email.localeCompare(b.email));
+            setUsers(list);
+          },
+          (err) => reportSnapshotError(err, OperationType.LIST, 'users')
+        )
+      );
+      unsubs.push(
+        onSnapshot(
           collection(db, 'userPresence'),
           (snap) => {
             const list = snap.docs.map((d) => ({
@@ -704,6 +789,7 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
       );
     } else {
       setAllWeeklyCheckins([]);
+      setUsers([]);
       setUserPresences([]);
     }
 
@@ -743,7 +829,7 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
       )
     );
 
-    // 15b. YAO Lesson Planning and Observation Hub Shared Links & Update Date
+    // 15b. YAO Lesson Planning and Observation Hub Shared Date
     unsubs.push(
       onSnapshot(
         doc(db, 'lessonObsHub', 'current'),
@@ -753,6 +839,21 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
           );
         },
         (err) => reportSnapshotError(err, OperationType.GET, 'lessonObsHub/current')
+      )
+    );
+
+    // 15c. Admin-Managed Site Links (readable by all signed-in users)
+    unsubs.push(
+      onSnapshot(
+        collection(db, 'siteLinks'),
+        (snap) => {
+          const list = snap.docs.map((d) => ({
+            ...(d.data() as SiteLinkDoc),
+            id: d.id,
+          }));
+          setRawSiteLinks(list);
+        },
+        (err) => reportSnapshotError(err, OperationType.LIST, 'siteLinks')
       )
     );
 
@@ -857,6 +958,41 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
     return teachers.find((t) => t.uid === user.uid) || null;
   }, [teachers, user]);
 
+  const siteLinks = useMemo(() => mergeWithDefaultSiteLinks(rawSiteLinks), [rawSiteLinks]);
+
+  // One-time admin initialization: ensure the default `siteLinks` documents exist in Firestore with empty URLs
+  useEffect(() => {
+    if (!user || !isAdmin || siteLinksSeededRef.current) return;
+    siteLinksSeededRef.current = true;
+
+    const ensureDefaultLinks = async () => {
+      try {
+        const snap = await getDocs(collection(db, 'siteLinks'));
+        const existingIds = new Set(snap.docs.map((d) => d.id));
+        const missing = DEFAULT_SITE_LINKS.filter((seed) => !existingIds.has(seed.id));
+        if (missing.length === 0) return;
+        const actorName = (user.displayName || user.email || 'Admin').slice(0, 120);
+        await Promise.all(
+          missing.map((seed) =>
+            setDoc(doc(db, 'siteLinks', seed.id), {
+              id: seed.id,
+              label: seed.label,
+              url: '',
+              page: seed.page,
+              description: seed.description,
+              updatedBy: actorName,
+              updatedAt: serverTimestamp(),
+            })
+          )
+        );
+      } catch (err) {
+        console.warn('Default siteLinks initialization skipped:', err);
+      }
+    };
+
+    void ensureDefaultLinks();
+  }, [user, isAdmin]);
+
   // Live Presence & Registered Signed-In User Heartbeat (tracks EVERY signed-in email for Admin Dashboard)
   const writePresenceHeartbeat = useCallback(
     async (online: boolean, tabOverride?: string) => {
@@ -882,7 +1018,7 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
               uid: user.uid,
               email: cleanEmail,
               displayName,
-              role,
+              role: isAdmin ? 'admin' : 'viewer',
               photoUrl,
               isOnline: online,
               currentTab,
@@ -895,7 +1031,6 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
         }
         await updateDoc(ref, {
           displayName,
-          role,
           photoUrl,
           isOnline: online,
           currentTab,
@@ -906,7 +1041,7 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
         console.warn('Presence heartbeat skipped:', err);
       }
     },
-    [user, isAllowed, authLoading, role, myProfile?.displayName, myProfile?.photoUrl]
+    [user, isAllowed, authLoading, isAdmin, myProfile?.displayName, myProfile?.photoUrl]
   );
 
   const reportActiveTab = useCallback(
@@ -966,6 +1101,7 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
     role,
     isPrimaryOwner,
     isAdmin,
+    isFounder,
     isViewer,
     canInteract,
     myProfile,
@@ -1003,6 +1139,8 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
     myWelcomeProgress,
     lessonPlans,
     lessonObsHub,
+    siteLinks,
+    users,
     userPresences,
     reportActiveTab,
     hasSampleData,

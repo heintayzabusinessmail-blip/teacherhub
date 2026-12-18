@@ -19,7 +19,6 @@ import { GoodPracticePage } from './pages/GoodPracticePage';
 import { AdminPage } from './pages/AdminPage';
 import { BRAND } from './content/planContent';
 import { signOutUser } from './firebase';
-import { isTeacherProfileComplete } from './utils/profileValidation';
 import type { NavTab } from './types';
 
 function HubRouter() {
@@ -28,7 +27,6 @@ function HubRouter() {
     authLoading,
     isAllowed,
     isAdmin,
-    isViewer,
     myProfile,
     profileLoaded,
     syncError,
@@ -94,10 +92,8 @@ function HubRouter() {
     );
   }
 
-  // First-login / incomplete profile gate: teachers MUST fill all required card fields before entering the Hub
-  const needsOnboarding = isAdmin
-    ? !myProfile || !myProfile.onboardingComplete
-    : !isViewer && !isTeacherProfileComplete(myProfile);
+  // Never block founder, teacher, or viewer with a forced profile-editing modal on sign-in
+  const needsOnboarding = isAdmin && (!myProfile || !myProfile.onboardingComplete);
 
   if (needsOnboarding) {
     return <OnboardingModal />;

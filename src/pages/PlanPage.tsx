@@ -28,6 +28,7 @@ import {
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { useHub } from '../context/HubContext';
 import { PageHeader } from '../components/PageHeader';
+import { PageAttachedLinks } from '../components/PageAttachedLinks';
 import { compressImageFileToDataUrl, getEmbedPreviewUrl } from '../utils/helpers';
 import { downloadPlanPdf } from '../utils/pdfExport';
 
@@ -742,6 +743,7 @@ export function PlanPage() {
           </div>
         </div>
       )}
+      <PageAttachedLinks page="About & Plan" />
     </div>
   );
 }

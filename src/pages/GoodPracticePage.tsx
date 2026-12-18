@@ -1,6 +1,7 @@
 import React from 'react';
 import { GOOD_PRACTICE_CARDS, PAGE_SUMMARIES } from '../content/planContent';
 import { PageHeader } from '../components/PageHeader';
+import { PageAttachedLinks } from '../components/PageAttachedLinks';
 
 export function GoodPracticePage() {
   return (
@@ -32,6 +33,8 @@ export function GoodPracticePage() {
           </article>
         ))}
       </div>
+
+      <PageAttachedLinks page="Good Practice" />
 
       <p className="text-xs text-[#7A6888] dark:text-[#9D8AAD] pt-2">
         Footnote: Ideas summarised; check official sources.

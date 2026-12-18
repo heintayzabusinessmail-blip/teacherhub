@@ -44,6 +44,8 @@ import { useHub } from '../context/HubContext';
 import { ADMIN_TARGETS, PAGE_SUMMARIES } from '../content/planContent';
 import { PageHeader } from '../components/PageHeader';
 import { OneToOneInviteModal } from '../components/OneToOneInviteModal';
+import { SiteLinkEditorModal } from '../components/SiteLinkEditorModal';
+import { BUILTIN_PLANNING_LINK_IDS } from '../content/siteLinksDefaults';
 import {
   formatLocalDateTime,
   formatRelativeLastSeen,
@@ -52,11 +54,12 @@ import {
   MYANMAR_TIME_LABEL,
   myanmarInputToIso,
   normalizeExternalUrl,
+  toSafeHttpsUrl,
 } from '../utils/helpers';
 import { downloadMonth1ReportPdf } from '../utils/pdfExport';
 import { clearAllSampleData, seedFictionalSampleData } from '../utils/seedData';
 import { MyMonth1Page } from './MyMonth1Page';
-import type { NavTab, ObservationDoc, UserPresenceDoc, UserRole } from '../types';
+import type { NavTab, ObservationDoc, SiteLinkDoc, UserPresenceDoc, UserRole } from '../types';
 
 interface AdminPageProps {
   onNavigate: (tab: NavTab) => void;
@@ -89,21 +92,30 @@ function isPresenceOnline(u: UserPresenceDoc, nowMs: number): boolean {
 
 type AdminSubTab =
   | 'overview'
+  | 'users'
+  | 'links'
   | 'active-users'
   | 'my-month-1'
   | 'submissions'
-  | 'allowlist'
   | 'slots'
   | 'observations'
   | 'surveys'
   | 'report';
 
+const ROLE_OPTIONS: Array<{ value: UserRole; label: string }> = [
+  { value: 'admin', label: 'Admin (full edit)' },
+  { value: 'founder', label: 'Founder (view only)' },
+  { value: 'teacher', label: 'Teacher' },
+  { value: 'viewer', label: 'Viewer (view only)' },
+];
+
 export function AdminPage({ onNavigate }: AdminPageProps) {
   const {
     user,
-    isPrimaryOwner,
     isAdmin,
     myProfile,
+    users,
+    siteLinks,
     allowlist,
     teachers,
     helloFeed,
@@ -125,13 +137,19 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
   const [subTab, setSubTab] = useState<AdminSubTab>('overview');
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [promotingEmail, setPromotingEmail] = useState<string | null>(null);
+  const [updatingUserUid, setUpdatingUserUid] = useState<string | null>(null);
+
+  // Links modal state
+  const [linkModalOpen, setLinkModalOpen] = useState(false);
+  const [editingLink, setEditingLink] = useState<SiteLinkDoc | null>(null);
+  const [linkModalAllowPageSelect, setLinkModalAllowPageSelect] = useState(true);
 
   useEffect(() => {
     const id = window.setInterval(() => setNowMs(Date.now()), 15_000);
     return () => window.clearInterval(id);
   }, []);
 
-  // Allowlist form
+  // Allowlist / pre-invite form
   const [newEmail, setNewEmail] = useState('');
   const [newName, setNewName] = useState('');
   const [newRole, setNewRole] = useState<UserRole>('teacher');
@@ -250,35 +268,131 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
     return set;
   }, [sortedActiveUsers, nowMs]);
 
+  const mergedUsers = useMemo(() => {
+    const byUid = new Map<
+      string,
+      { uid: string; email: string; displayName: string; role: UserRole; photoUrl?: string }
+    >();
+    userPresences.forEach((p) => {
+      byUid.set(p.uid, {
+        uid: p.uid,
+        email: p.email,
+        displayName: p.displayName,
+        role: p.role,
+        photoUrl: p.photoUrl,
+      });
+    });
+    users.forEach((u) => {
+      const prev = byUid.get(u.uid);
+      byUid.set(u.uid, {
+        uid: u.uid,
+        email: u.email || prev?.email || '',
+        displayName: u.displayName || prev?.displayName || u.email.split('@')[0] || 'User',
+        role: u.role,
+        photoUrl: u.photoUrl || prev?.photoUrl,
+      });
+    });
+    return Array.from(byUid.values()).sort((a, b) => a.email.localeCompare(b.email));
+  }, [users, userPresences]);
+
+  const sortedSiteLinks = useMemo(() => {
+    return [...siteLinks].sort((a, b) => {
+      if (a.page !== b.page) return a.page.localeCompare(b.page);
+      return a.label.localeCompare(b.label);
+    });
+  }, [siteLinks]);
+
   if (!isAdmin) {
     return (
       <div className="bg-white dark:bg-[#1F1629] rounded-2xl border border-[#E5D9EC] dark:border-[#332442] p-8 text-center space-y-2">
         <Shield className="w-8 h-8 text-[#A8567F] mx-auto" />
-        <h1 className="text-lg font-bold">Admin Dashboard Only</h1>
+        <h1 className="text-lg font-bold">Admin Portal Only</h1>
         <p className="text-sm text-[#5A4A66] dark:text-[#BBAAC9]">
-          This page is only visible to Tr Hein and the Founder.
+          This page is only visible to administrators.
         </p>
       </div>
     );
   }
 
+  const handleUpdateUserRole = async (
+    targetUid: string,
+    targetEmail: string,
+    targetName: string,
+    nextRole: UserRole
+  ) => {
+    if (!user || !isAdmin) return;
+    const cleanEmail = targetEmail.trim().toLowerCase();
+    if (cleanEmail === BOOTSTRAPPED_ADMIN_EMAIL && nextRole !== 'admin') return;
+
+    setUpdatingUserUid(targetUid);
+    try {
+      const now = serverTimestamp();
+      await setDoc(
+        doc(db, 'users', targetUid),
+        {
+          uid: targetUid,
+          email: cleanEmail.slice(0, 200),
+          displayName: (targetName || cleanEmail.split('@')[0] || 'User').slice(0, 120),
+          role: nextRole,
+          updatedAt: now,
+        },
+        { merge: true }
+      );
+      if (cleanEmail) {
+        const allowId = emailToKey(cleanEmail);
+        await setDoc(
+          doc(db, 'allowlist', allowId),
+          {
+            email: cleanEmail.slice(0, 200),
+            role: nextRole,
+            displayName: (targetName || cleanEmail.split('@')[0] || 'User').slice(0, 120),
+            addedBy: user.uid,
+            isSample: false,
+            updatedAt: now,
+          },
+          { merge: true }
+        );
+      }
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `users/${targetUid}`);
+    } finally {
+      setUpdatingUserUid(null);
+    }
+  };
+
   const handleAddAllowlist = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user || !newEmail.trim()) return;
+    if (!user || !isAdmin || !newEmail.trim()) return;
     setSavingAllow(true);
     try {
       const cleanEmail = newEmail.trim().toLowerCase();
       const id = emailToKey(cleanEmail);
+      const displayName = (newName.trim() || cleanEmail.split('@')[0]).slice(0, 120);
       const now = serverTimestamp();
       await setDoc(doc(db, 'allowlist', id), {
         email: cleanEmail.slice(0, 200),
         role: newRole,
-        displayName: (newName.trim() || cleanEmail.split('@')[0]).slice(0, 120),
+        displayName,
         addedBy: user.uid,
         isSample: false,
         createdAt: now,
         updatedAt: now,
       });
+      // Also update users/{uid}.role immediately if this email already signed in
+      const existingUser = mergedUsers.find((u) => u.email.toLowerCase() === cleanEmail);
+      if (existingUser) {
+        await setDoc(
+          doc(db, 'users', existingUser.uid),
+          {
+            uid: existingUser.uid,
+            email: cleanEmail.slice(0, 200),
+            displayName: existingUser.displayName || displayName,
+            role: newRole,
+            updatedAt: now,
+          },
+          { merge: true }
+        );
+      }
       setNewEmail('');
       setNewName('');
       setNewRole('teacher');
@@ -289,18 +403,37 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
     }
   };
 
-  const handleChangeRole = async (id: string, nextRole: UserRole) => {
+  const handleChangeRole = async (id: string, entryEmail: string, nextRole: UserRole) => {
+    if (!isAdmin) return;
     try {
+      const now = serverTimestamp();
       await updateDoc(doc(db, 'allowlist', id), {
         role: nextRole,
-        updatedAt: serverTimestamp(),
+        updatedAt: now,
       });
+      const existingUser = mergedUsers.find(
+        (u) => u.email.toLowerCase() === entryEmail.toLowerCase()
+      );
+      if (existingUser) {
+        await setDoc(
+          doc(db, 'users', existingUser.uid),
+          {
+            uid: existingUser.uid,
+            email: entryEmail.toLowerCase().slice(0, 200),
+            displayName: existingUser.displayName,
+            role: nextRole,
+            updatedAt: now,
+          },
+          { merge: true }
+        );
+      }
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `allowlist/${id}`);
     }
   };
 
   const handleDeleteAllowlist = async (id: string) => {
+    if (!isAdmin) return;
     try {
       await deleteDoc(doc(db, 'allowlist', id));
     } catch (err) {
@@ -308,24 +441,21 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
     }
   };
 
+  const handleDeleteSiteLink = async (linkId: string) => {
+    if (!isAdmin || BUILTIN_PLANNING_LINK_IDS.has(linkId)) return;
+    try {
+      await deleteDoc(doc(db, 'siteLinks', linkId));
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `siteLinks/${linkId}`);
+    }
+  };
+
   const handleQuickGrantTeacher = async (u: UserPresenceDoc) => {
-    if (!user || !isPrimaryOwner) return;
+    if (!user || !isAdmin) return;
     const cleanEmail = u.email.trim().toLowerCase();
     setPromotingEmail(cleanEmail);
     try {
-      const id = emailToKey(cleanEmail);
-      const now = serverTimestamp();
-      await setDoc(doc(db, 'allowlist', id), {
-        email: cleanEmail.slice(0, 200),
-        role: 'teacher',
-        displayName: (u.displayName || cleanEmail.split('@')[0]).slice(0, 120),
-        addedBy: user.uid,
-        isSample: false,
-        createdAt: now,
-        updatedAt: now,
-      });
-    } catch (err) {
-      handleFirestoreError(err, OperationType.WRITE, `allowlist/${emailToKey(cleanEmail)}`);
+      await handleUpdateUserRole(u.uid, cleanEmail, u.displayName, 'teacher');
     } finally {
       setPromotingEmail(null);
     }
@@ -500,7 +630,7 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Admin Dashboard (Coordinator & Founder)"
+        title="Admin Portal"
         inShort={PAGE_SUMMARIES.admin}
         action={
           <div className="flex flex-wrap items-center gap-2">
@@ -540,9 +670,11 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
         {(
           [
             { id: 'overview', label: 'Progress & Targets' },
+            { id: 'users', label: `Users (${mergedUsers.length})` },
+            { id: 'links', label: `Links (${sortedSiteLinks.length})` },
             {
               id: 'active-users',
-              label: `Active Users (${onlineUsersCount} online · ${sortedActiveUsers.length})`,
+              label: `Live Presence (${onlineUsersCount} online)`,
               showOnlineDot: onlineUsersCount > 0,
             },
             { id: 'my-month-1', label: 'My Month 1' },
@@ -550,7 +682,6 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
             { id: 'surveys', label: `Surveys (${allSurveys.length}) & Box (${suggestions.length})` },
             { id: 'slots', label: `1-to-1 Slots (${oneToOneSlots.length})` },
             { id: 'observations', label: `Observations (${observations.length})` },
-            { id: 'allowlist', label: `Edit Access & Roles (${allowlist.length})` },
             { id: 'report', label: 'One-Page M1 Report' },
           ] as Array<{ id: AdminSubTab; label: string; showOnlineDot?: boolean }>
         ).map((tab) => (
@@ -705,12 +836,14 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                         </p>
                         <p className="text-[10px] text-[#7A6888] dark:text-[#9D8AAD] truncate">
                           {isOwnerUser
-                            ? 'Owner'
+                            ? 'Admin'
                             : u.role === 'admin'
-                              ? 'Editor / Admin'
-                              : u.role === 'teacher'
-                                ? 'Teacher'
-                                : 'View-Only'}
+                              ? 'Admin'
+                              : u.role === 'founder'
+                                ? 'Founder · View Only'
+                                : u.role === 'teacher'
+                                  ? 'Teacher'
+                                  : 'Viewer · View Only'}
                           {online && u.currentTab
                             ? ` · Viewing ${TAB_LABELS[u.currentTab] || u.currentTab}`
                             : ''}
@@ -880,7 +1013,7 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                     <th className="py-2.5 pr-4">Signed-in Email</th>
                     <th className="py-2.5 pr-4">Role &amp; Profile</th>
                     <th className="py-2.5 pr-4">Activity</th>
-                    {isPrimaryOwner && <th className="py-2.5 text-right">Quick Access</th>}
+                    {isAdmin && <th className="py-2.5 text-right">Quick Access</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F0E6F5] dark:divide-[#2E203D]">
@@ -964,22 +1097,22 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                           <div className="space-y-0.5">
                             <span
                               className={`inline-block px-2 py-0.5 rounded-md text-[11px] font-bold ${
-                                isOwnerRow
+                                isOwnerRow || effectiveRole === 'admin'
                                   ? 'bg-[#3B1050] text-white'
-                                  : effectiveRole === 'admin'
+                                  : effectiveRole === 'founder'
                                     ? 'bg-[#A8567F] text-white'
                                     : effectiveRole === 'teacher'
                                       ? 'bg-[#F4EEF7] dark:bg-[#2A1D38] text-[#3B1050] dark:text-[#E8D5F5]'
                                       : 'bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300'
                               }`}
                             >
-                              {isOwnerRow
-                                ? 'Owner'
-                                : effectiveRole === 'admin'
-                                  ? 'Editor / Admin'
+                              {isOwnerRow || effectiveRole === 'admin'
+                                ? 'Admin'
+                                : effectiveRole === 'founder'
+                                  ? 'Founder'
                                   : effectiveRole === 'teacher'
                                     ? 'Teacher'
-                                    : 'View-Only'}
+                                    : 'Viewer'}
                             </span>
                             {effectiveRole === 'teacher' && (
                               <p className="text-[10px] text-[#5A4A66] dark:text-[#BBAAC9]">
@@ -1003,11 +1136,11 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                           )}
                         </td>
 
-                        {isPrimaryOwner && (
+                        {isAdmin && (
                           <td className="py-3 text-right whitespace-nowrap">
                             {isOwnerRow ? (
                               <span className="text-xs text-[#7A6888] dark:text-[#9D8AAD]">
-                                Owner
+                                Primary Admin
                               </span>
                             ) : effectiveRole === 'viewer' ? (
                               <button
@@ -1020,9 +1153,13 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                                 {promotingEmail === lowerEmail ? 'Granting...' : 'Make Teacher'}
                               </button>
                             ) : (
-                              <span className="text-xs text-emerald-700 dark:text-emerald-400 font-semibold">
-                                Registered
-                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setSubTab('users')}
+                                className="text-xs text-[#3B1050] dark:text-[#E2B8D0] font-semibold hover:underline"
+                              >
+                                Manage in Users
+                              </button>
                             )}
                           </td>
                         )}
@@ -1199,14 +1336,20 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                         Suggested by <strong>{res.addedBy}</strong>
                         {res.description ? ` — ${res.description}` : ''}
                       </p>
-                      <a
-                        href={res.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-[#3B1050] dark:text-[#E2B8D0] font-semibold hover:underline"
-                      >
-                        Open link <ExternalLink className="w-3 h-3" />
-                      </a>
+                      {toSafeHttpsUrl(res.url) ? (
+                        <a
+                          href={toSafeHttpsUrl(res.url)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-[#3B1050] dark:text-[#E2B8D0] font-semibold hover:underline"
+                        >
+                          Open link <ExternalLink className="w-3 h-3" />
+                        </a>
+                      ) : (
+                        <span className="text-xs text-red-600 dark:text-red-400 font-semibold">
+                          Invalid non-HTTPS URL
+                        </span>
+                      )}
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <button
@@ -1363,24 +1506,135 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
         </div>
       )}
 
-      {/* TAB 2: Allowlist & Roles */}
-      {subTab === 'allowlist' && (
-        <section className="bg-white dark:bg-[#1F1629] rounded-2xl border border-[#E5D9EC] dark:border-[#332442] p-5 sm:p-6 shadow-sm space-y-5">
-          <div>
-            <h2 className="text-lg font-bold text-[#1F122B] dark:text-[#F5EEF9] flex items-center gap-2">
-              <UserPlus className="w-5 h-5 text-[#A8567F]" />
-              Edit Access & Special Roles
-            </h2>
-            <p className="text-xs text-[#5A4A66] dark:text-[#BBAAC9] mt-1">
-              Anyone signing in with Gmail gets <strong>View-Only</strong> access by default (cannot
-              touch or submit anything). Add a teacher’s email below to grant{' '}
-              <strong>Teacher</strong> access (surveys, profile, RSVPs, 1-to-1 bookings, and
-              feedback). Only your owner account ({BOOTSTRAPPED_ADMIN_EMAIL}) can edit hub content
-              by default.
-            </p>
-          </div>
+      {/* TAB 2A: Users & 4-Role Management (users/{uid}.role + pre-invite allowlist) */}
+      {subTab === 'users' && (
+        <div className="space-y-6">
+          <section className="bg-white dark:bg-[#1F1629] rounded-2xl border border-[#E5D9EC] dark:border-[#332442] p-5 sm:p-6 shadow-sm space-y-5">
+            <div>
+              <h2 className="text-lg font-bold text-[#1F122B] dark:text-[#F5EEF9] flex items-center gap-2">
+                <Users className="w-5 h-5 text-[#A8567F]" />
+                Users &amp; Roles
+              </h2>
+              <p className="text-xs text-[#5A4A66] dark:text-[#BBAAC9] mt-1">
+                Every user has one of four roles saved on <code className="font-mono">users/&#123;uid&#125;.role</code>:{' '}
+                <strong>admin</strong>, <strong>founder</strong>, <strong>teacher</strong>, or{' '}
+                <strong>viewer</strong>. Only an admin can edit content, links, files, text blocks, or change roles.
+              </p>
+            </div>
 
-          {isPrimaryOwner ? (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-[#E5D9EC] dark:border-[#332442] text-xs text-[#5A4A66] dark:text-[#BBAAC9]">
+                  <tr>
+                    <th className="py-2.5 pr-4">User</th>
+                    <th className="py-2.5 pr-4">Email</th>
+                    <th className="py-2.5 pr-4">Role</th>
+                    <th className="py-2.5 text-right">Change Role</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#F0E6F5] dark:divide-[#2E203D]">
+                  {mergedUsers.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={4}
+                        className="py-6 text-center text-xs text-[#5A4A66] dark:text-[#BBAAC9]"
+                      >
+                        No signed-in user accounts yet.
+                      </td>
+                    </tr>
+                  ) : (
+                    mergedUsers.map((account) => {
+                      const lowerEmail = account.email.toLowerCase();
+                      const isPrimaryAdminRow = lowerEmail === BOOTSTRAPPED_ADMIN_EMAIL;
+                      const isOnline = onlineEmailSet.has(lowerEmail);
+                      const busy = updatingUserUid === account.uid;
+
+                      return (
+                        <tr key={account.uid}>
+                          <td className="py-3 pr-4 font-medium">
+                            <div className="flex items-center gap-2">
+                              <span
+                                title={isOnline ? 'Online now' : 'Offline'}
+                                className="relative flex h-2.5 w-2.5 shrink-0"
+                              >
+                                {isOnline && (
+                                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                                )}
+                                <span
+                                  className={`relative inline-flex rounded-full h-2.5 w-2.5 ${
+                                    isOnline ? 'bg-emerald-500' : 'bg-gray-300 dark:bg-gray-600'
+                                  }`}
+                                />
+                              </span>
+                              <span>{account.displayName}</span>
+                            </div>
+                          </td>
+                          <td className="py-3 pr-4 font-mono text-xs">{account.email}</td>
+                          <td className="py-3 pr-4">
+                            <span
+                              className={`inline-block px-2.5 py-0.5 rounded-md text-xs font-bold capitalize ${
+                                account.role === 'admin'
+                                  ? 'bg-[#3B1050] text-white'
+                                  : account.role === 'founder'
+                                    ? 'bg-[#A8567F] text-white'
+                                    : account.role === 'teacher'
+                                      ? 'bg-[#F4EEF7] dark:bg-[#2A1D38] text-[#3B1050] dark:text-[#E8D5F5]'
+                                      : 'bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300'
+                              }`}
+                            >
+                              {account.role}
+                            </span>
+                          </td>
+                          <td className="py-3 text-right whitespace-nowrap">
+                            {isPrimaryAdminRow ? (
+                              <span className="text-xs text-[#7A6888] dark:text-[#9D8AAD]">
+                                Protected Admin
+                              </span>
+                            ) : (
+                              <select
+                                aria-label={`Role for ${account.email}`}
+                                disabled={busy}
+                                value={account.role}
+                                onChange={(e) =>
+                                  handleUpdateUserRole(
+                                    account.uid,
+                                    account.email,
+                                    account.displayName,
+                                    e.target.value as UserRole
+                                  )
+                                }
+                                className="min-h-[36px] px-2.5 py-1 rounded-lg border border-[#E5D9EC] dark:border-[#332442] bg-[#FAF7FC] dark:bg-[#140D1A] text-xs font-semibold disabled:opacity-50"
+                              >
+                                {ROLE_OPTIONS.map((opt) => (
+                                  <option key={opt.value} value={opt.value}>
+                                    {opt.label}
+                                  </option>
+                                ))}
+                              </select>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          {/* Pre-invite by email before first sign-in */}
+          <section className="bg-white dark:bg-[#1F1629] rounded-2xl border border-[#E5D9EC] dark:border-[#332442] p-5 sm:p-6 shadow-sm space-y-5">
+            <div>
+              <h3 className="text-base font-bold text-[#1F122B] dark:text-[#F5EEF9] flex items-center gap-2">
+                <UserPlus className="w-4 h-4 text-[#A8567F]" />
+                Pre-Assign Role by Email (Before First Sign-In)
+              </h3>
+              <p className="text-xs text-[#5A4A66] dark:text-[#BBAAC9] mt-1">
+                New sign-ins default to <strong>viewer</strong>. Add an email here to assign a role before
+                they first sign in.
+              </p>
+            </div>
+
             <form onSubmit={handleAddAllowlist} className="grid sm:grid-cols-12 gap-2.5">
               <input
                 type="email"
@@ -1404,102 +1658,67 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                 onChange={(e) => setNewRole(e.target.value as UserRole)}
                 className="sm:col-span-3 min-h-[44px] px-3 py-2 rounded-xl border border-[#E5D9EC] dark:border-[#332442] bg-[#FAF7FC] dark:bg-[#140D1A] text-sm"
               >
-                <option value="teacher">Teacher (forms & profile)</option>
-                <option value="viewer">View Only (cannot touch anything)</option>
-                <option value="admin">Editor / Admin (full edit)</option>
+                {ROLE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
               </select>
               <button
                 type="submit"
                 disabled={savingAllow}
                 className="sm:col-span-2 min-h-[44px] px-4 py-2 rounded-xl bg-[#3B1050] hover:bg-[#4E1869] text-white text-sm font-semibold"
               >
-                {savingAllow ? 'Adding...' : 'Add Email'}
+                {savingAllow ? 'Saving...' : 'Add Email'}
               </button>
             </form>
-          ) : (
-            <div className="p-3.5 rounded-xl bg-[#FAF7FC] dark:bg-[#160F1F] border border-[#E5D9EC] dark:border-[#332442] text-xs text-[#5A4A66] dark:text-[#BBAAC9]">
-              Only Tr Hein ({BOOTSTRAPPED_ADMIN_EMAIL}) can add or remove emails and grant edit
-              access.
-            </div>
-          )}
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-[#E5D9EC] dark:border-[#332442] text-xs text-[#5A4A66] dark:text-[#BBAAC9]">
-                <tr>
-                  <th className="py-2.5 pr-4">Name</th>
-                  <th className="py-2.5 pr-4">Email</th>
-                  <th className="py-2.5 pr-4">Access Level</th>
-                  {isPrimaryOwner && <th className="py-2.5 text-right">Actions</th>}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#F0E6F5] dark:divide-[#2E203D]">
-                {allowlist.length === 0 ? (
-                  <tr>
-                    <td
-                      colSpan={isPrimaryOwner ? 4 : 3}
-                      className="py-6 text-center text-xs text-[#5A4A66] dark:text-[#BBAAC9]"
-                    >
-                      No teacher emails added yet. Anyone who signs in currently has View-Only
-                      access; add a teacher’s email above to let them submit forms and surveys.
-                    </td>
-                  </tr>
-                ) : (
-                  allowlist.map((entry) => {
-                    const isOwnerRow = entry.email.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL;
-                    const isEntryOnline = onlineEmailSet.has(entry.email.toLowerCase());
-                    const roleLabel = isOwnerRow
-                      ? 'Owner · Full Edit'
-                      : entry.role === 'admin'
-                        ? 'Editor / Admin (Can Edit)'
-                        : entry.role === 'teacher'
-                          ? 'Teacher (Forms & Profile)'
-                          : 'View Only (Cannot Edit)';
-                    return (
-                      <tr key={entry.id}>
-                        <td className="py-3 pr-4 font-medium">
-                          <div className="flex items-center gap-2">
-                            <span
-                              title={isEntryOnline ? 'Online now' : 'Offline'}
-                              className="relative flex h-2.5 w-2.5 shrink-0"
-                            >
-                              {isEntryOnline && (
-                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                              )}
-                              <span
-                                className={`relative inline-flex rounded-full h-2.5 w-2.5 ${
-                                  isEntryOnline ? 'bg-emerald-500' : 'bg-gray-300 dark:bg-gray-600'
-                                }`}
-                              />
-                            </span>
-                            <span>{entry.displayName}</span>
-                          </div>
-                        </td>
-                        <td className="py-3 pr-4 font-mono text-xs">{entry.email}</td>
-                        <td className="py-3 pr-4">
-                          <span className="text-xs font-semibold text-[#3B1050] dark:text-[#E2B8D0]">
-                            {roleLabel}
-                          </span>
-                        </td>
-                        {isPrimaryOwner && (
-                          <td className="py-3 text-right whitespace-nowrap">
-                            {isOwnerRow ? (
+            {allowlist.length > 0 && (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b border-[#E5D9EC] dark:border-[#332442] text-xs text-[#5A4A66] dark:text-[#BBAAC9]">
+                    <tr>
+                      <th className="py-2.5 pr-4">Name</th>
+                      <th className="py-2.5 pr-4">Email</th>
+                      <th className="py-2.5 pr-4">Assigned Role</th>
+                      <th className="py-2.5 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F0E6F5] dark:divide-[#2E203D]">
+                    {allowlist.map((entry) => {
+                      const isPrimaryAdminRow =
+                        entry.email.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL;
+                      return (
+                        <tr key={entry.id}>
+                          <td className="py-2.5 pr-4 font-medium">{entry.displayName}</td>
+                          <td className="py-2.5 pr-4 font-mono text-xs">{entry.email}</td>
+                          <td className="py-2.5 pr-4 capitalize text-xs font-semibold text-[#3B1050] dark:text-[#E2B8D0]">
+                            {entry.role}
+                          </td>
+                          <td className="py-2.5 text-right whitespace-nowrap">
+                            {isPrimaryAdminRow ? (
                               <span className="text-xs text-[#7A6888] dark:text-[#9D8AAD]">
-                                Protected Owner
+                                Protected Admin
                               </span>
                             ) : (
                               <div className="inline-flex items-center gap-3">
                                 <select
-                                  aria-label={`Access level for ${entry.email}`}
+                                  aria-label={`Pre-assigned role for ${entry.email}`}
                                   value={entry.role}
                                   onChange={(e) =>
-                                    handleChangeRole(entry.id, e.target.value as UserRole)
+                                    handleChangeRole(
+                                      entry.id,
+                                      entry.email,
+                                      e.target.value as UserRole
+                                    )
                                   }
-                                  className="min-h-[36px] px-2.5 py-1 rounded-lg border border-[#E5D9EC] dark:border-[#332442] bg-[#FAF7FC] dark:bg-[#140D1A] text-xs font-medium"
+                                  className="min-h-[34px] px-2.5 py-1 rounded-lg border border-[#E5D9EC] dark:border-[#332442] bg-[#FAF7FC] dark:bg-[#140D1A] text-xs font-medium"
                                 >
-                                  <option value="viewer">View Only</option>
-                                  <option value="teacher">Teacher</option>
-                                  <option value="admin">Editor / Admin</option>
+                                  {ROLE_OPTIONS.map((opt) => (
+                                    <option key={opt.value} value={opt.value}>
+                                      {opt.label}
+                                    </option>
+                                  ))}
                                 </select>
                                 <button
                                   type="button"
@@ -1511,11 +1730,138 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                               </div>
                             )}
                           </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {/* TAB 2B: Links Management (siteLinks collection) */}
+      {subTab === 'links' && (
+        <section className="bg-white dark:bg-[#1F1629] rounded-2xl border border-[#E5D9EC] dark:border-[#332442] p-5 sm:p-6 shadow-sm space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#F0E6F5] dark:border-[#2E203D] pb-4">
+            <div>
+              <h2 className="text-lg font-bold text-[#1F122B] dark:text-[#F5EEF9] flex items-center gap-2">
+                <Link2 className="w-5 h-5 text-[#A8567F]" />
+                Site Links ({sortedSiteLinks.length})
+              </h2>
+              <p className="text-xs text-[#5A4A66] dark:text-[#BBAAC9] mt-1">
+                Manage every external <code className="font-mono">https://</code> link shown across the
+                hub. Links with an empty URL display as a disabled &ldquo;Coming soon&rdquo; button for
+                teachers, founder, and viewers.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setEditingLink(null);
+                setLinkModalAllowPageSelect(true);
+                setLinkModalOpen(true);
+              }}
+              className="min-h-[42px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#3B1050] hover:bg-[#4E1869] text-white text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              Add new link
+            </button>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-[#E5D9EC] dark:border-[#332442] text-xs text-[#5A4A66] dark:text-[#BBAAC9]">
+                <tr>
+                  <th className="py-2.5 pr-4">Page</th>
+                  <th className="py-2.5 pr-4">Label</th>
+                  <th className="py-2.5 pr-4">URL</th>
+                  <th className="py-2.5 pr-4">Last updated</th>
+                  <th className="py-2.5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F0E6F5] dark:divide-[#2E203D]">
+                {sortedSiteLinks.map((item) => {
+                  const safeUrl = toSafeHttpsUrl(item.url);
+                  const updatedIso = item.updatedAt?.toDate?.()?.toISOString?.();
+                  const isBuiltIn = BUILTIN_PLANNING_LINK_IDS.has(item.id);
+                  return (
+                    <tr key={item.id}>
+                      <td className="py-3 pr-4 whitespace-nowrap">
+                        <span className="inline-block px-2.5 py-1 rounded-lg bg-[#F4EEF7] dark:bg-[#2A1D38] text-[#3B1050] dark:text-[#E8D5F5] text-xs font-semibold">
+                          {item.page}
+                        </span>
+                      </td>
+                      <td className="py-3 pr-4">
+                        <p className="font-semibold text-[#1F122B] dark:text-[#F5EEF9]">
+                          {item.label}
+                        </p>
+                        {item.description && (
+                          <p className="text-xs text-[#5A4A66] dark:text-[#BBAAC9] mt-0.5">
+                            {item.description}
+                          </p>
                         )}
-                      </tr>
-                    );
-                  })
-                )}
+                      </td>
+                      <td className="py-3 pr-4 max-w-[260px]">
+                        {safeUrl ? (
+                          <a
+                            href={safeUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 font-mono text-xs text-[#3B1050] dark:text-[#E2B8D0] hover:underline break-all"
+                          >
+                            {safeUrl}
+                            <ExternalLink className="w-3 h-3 shrink-0" />
+                          </a>
+                        ) : (
+                          <span className="inline-block px-2 py-0.5 rounded-md bg-[#F3EDF6] dark:bg-[#2A1D38] text-[#7A6888] dark:text-[#9D8AAD] text-xs font-medium">
+                            Empty (Coming soon)
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3 pr-4 text-xs text-[#5A4A66] dark:text-[#BBAAC9] whitespace-nowrap tabular-nums">
+                        {updatedIso ? (
+                          <div>
+                            <p>{formatLocalDateTime(updatedIso)}</p>
+                            {item.updatedBy && (
+                              <p className="text-[11px] text-[#7A6888] dark:text-[#9D8AAD]">
+                                by {item.updatedBy}
+                              </p>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-[#7A6888] dark:text-[#9D8AAD]">Not set yet</span>
+                        )}
+                      </td>
+                      <td className="py-3 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingLink(item);
+                              setLinkModalAllowPageSelect(!isBuiltIn);
+                              setLinkModalOpen(true);
+                            }}
+                            className="min-h-[34px] px-3 py-1 rounded-lg border border-[#E5D9EC] dark:border-[#332442] bg-[#FAF7FC] dark:bg-[#140D1A] text-xs font-semibold text-[#3B1050] dark:text-[#E8D5F5] hover:bg-[#F4EEF7] cursor-pointer"
+                          >
+                            Edit
+                          </button>
+                          {!isBuiltIn && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteSiteLink(item.id)}
+                              className="p-1.5 rounded-lg text-[#7A6888] hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
+                              aria-label={`Delete link ${item.label}`}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -2138,6 +2484,15 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
           </div>
         </section>
       )}
+      <SiteLinkEditorModal
+        link={editingLink}
+        open={linkModalOpen}
+        allowPageSelect={linkModalAllowPageSelect}
+        onClose={() => {
+          setLinkModalOpen(false);
+          setEditingLink(null);
+        }}
+      />
     </div>
   );
 }

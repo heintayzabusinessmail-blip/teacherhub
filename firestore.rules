@@ -44,8 +44,8 @@ service cloud.firestore {
       return isBootstrappedAdmin()
         || (
           isVerified()
-          && exists(/databases/$(database)/documents/allowlist/$(myEmailKey()))
-          && get(/databases/$(database)/documents/allowlist/$(myEmailKey())).data.role == 'admin'
+          && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
         );
     }
 
@@ -57,13 +57,19 @@ service cloud.firestore {
       return isAdmin()
         || (
           isVerified()
-          && exists(/databases/$(database)/documents/allowlist/$(myEmailKey()))
-          && get(/databases/$(database)/documents/allowlist/$(myEmailKey())).data.role == 'teacher'
+          && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'teacher'
         );
     }
 
     function isValidString(val, minLen, maxLen) {
       return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidHttpsUrlOrEmpty(val, maxLen) {
+      return val is string
+        && val.size() <= maxLen
+        && (val == '' || val.matches('^https://.+'));
     }
 
     function isValidStringList(val, maxItems) {
@@ -80,7 +86,7 @@ service cloud.firestore {
       return data.keys().hasAll(['email', 'role', 'displayName', 'addedBy', 'isSample', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly(['email', 'role', 'displayName', 'addedBy', 'isSample', 'createdAt', 'updatedAt'])
         && isValidString(data.email, 5, 200)
-        && data.role in ['admin', 'teacher', 'viewer']
+        && data.role in ['admin', 'founder', 'teacher', 'viewer']
         && isValidString(data.displayName, 1, 120)
         && isValidString(data.addedBy, 1, 128)
         && data.isSample is bool
@@ -606,7 +612,7 @@ service cloud.firestore {
         && isValidId(data.uid)
         && isValidString(data.email, 5, 200)
         && isValidString(data.displayName, 1, 120)
-        && data.role in ['admin', 'teacher', 'viewer']
+        && data.role in ['admin', 'founder', 'teacher', 'viewer']
         && isValidString(data.photoUrl, 0, 150000)
         && data.isOnline is bool
         && isValidString(data.currentTab, 0, 40)
@@ -623,14 +629,49 @@ service cloud.firestore {
           'link1', 'link2', 'link3', 'link4', 'link5', 'link6', 'link7',
           'lastUpdatedDate', 'updatedBy', 'updatedAt'
         ])
-        && isValidString(data.link1, 0, 600)
-        && isValidString(data.link2, 0, 600)
-        && isValidString(data.link3, 0, 600)
-        && isValidString(data.link4, 0, 600)
-        && isValidString(data.link5, 0, 600)
-        && isValidString(data.link6, 0, 600)
-        && isValidString(data.link7, 0, 600)
+        && isValidHttpsUrlOrEmpty(data.link1, 600)
+        && isValidHttpsUrlOrEmpty(data.link2, 600)
+        && isValidHttpsUrlOrEmpty(data.link3, 600)
+        && isValidHttpsUrlOrEmpty(data.link4, 600)
+        && isValidHttpsUrlOrEmpty(data.link5, 600)
+        && isValidHttpsUrlOrEmpty(data.link6, 600)
+        && isValidHttpsUrlOrEmpty(data.link7, 600)
         && isValidString(data.lastUpdatedDate, 0, 120)
+        && isValidString(data.updatedBy, 1, 120)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserAccount(data) {
+      return data.keys().hasAll([
+          'uid', 'email', 'displayName', 'role', 'photoUrl',
+          'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'role', 'photoUrl',
+          'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && isValidString(data.email, 5, 200)
+        && isValidString(data.displayName, 1, 120)
+        && data.role in ['admin', 'founder', 'teacher', 'viewer']
+        && isValidString(data.photoUrl, 0, 150000)
+        && isValidString(data.updatedBy, 0, 120)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSiteLink(data) {
+      return data.keys().hasAll([
+          'id', 'label', 'url', 'page', 'description', 'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'label', 'url', 'page', 'description', 'updatedBy', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidString(data.label, 1, 180)
+        && isValidHttpsUrlOrEmpty(data.url, 600)
+        && isValidString(data.page, 1, 80)
+        && isValidString(data.description, 0, 400)
         && isValidString(data.updatedBy, 1, 120)
         && data.updatedAt is timestamp;
     }
@@ -639,46 +680,34 @@ service cloud.firestore {
     // Collection Match Blocks (All Collections Secured)
     // =========================================================================
 
-    // 1. Allowlist (Contains PII: email — strictly isolated; ONLY primary owner can manage access/roles)
+    // 1. Allowlist (Contains PII: email — strictly isolated; ONLY admin can manage pre-invited roles)
     match /allowlist/{entryId} {
       allow get: if isVerified() && isValidId(entryId) && (entryId == myEmailKey() || isAdmin());
       allow list: if isAdmin();
-      allow create: if isBootstrappedAdmin() && isValidId(entryId)
+      allow create: if isAdmin() && isValidId(entryId)
         && isValidAllowlistEntry(incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
-      allow update: if isBootstrappedAdmin() && isValidId(entryId)
+      allow update: if isAdmin() && isValidId(entryId)
         && isValidAllowlistEntry(incoming())
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
-      allow delete: if isBootstrappedAdmin() && isValidId(entryId);
+      allow delete: if isAdmin() && isValidId(entryId);
     }
 
-    // 2. Teacher Directory Profiles (Zero PII — shared across allowlisted YAO team; viewers are read-only)
+    // 2. Teacher Directory Profiles (Zero PII — shared across team; ONLY admin can edit or delete profiles)
     match /teachers/{uid} {
       allow get: if isAllowedUser() && isValidId(uid);
       allow list: if isAllowedUser();
-      allow create: if isInteractiveUser() && isValidId(uid)
+      allow create: if isAdmin() && isValidId(uid)
         && isValidTeacherProfile(incoming())
         && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time
-        && (isAdmin() || (uid == request.auth.uid && incoming().uid == request.auth.uid && incoming().isSample == false));
-      allow update: if isInteractiveUser() && isValidId(uid)
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(uid)
         && isValidTeacherProfile(incoming())
         && incoming().uid == existing().uid
         && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time
-        && (
-          isAdmin()
-          || (
-            uid == request.auth.uid
-            && incoming().diff(existing()).affectedKeys().hasOnly([
-              'displayName', 'photoUrl', 'levels', 'classesTaught', 'languages',
-              'yearsTeaching', 'goodAt', 'wantHelpWith', 'funFact', 'favouriteActivity',
-              'onboardingComplete', 'checklist', 'updatedAt'
-            ])
-          )
-        );
+        && incoming().updatedAt == request.time;
       allow delete: if isAdmin() && isValidId(uid);
 
       // 2b. Private Weekly Feedback & Challenges stored under each teacher's profile (Master Gate)
@@ -694,24 +723,13 @@ service cloud.firestore {
           && incoming().uid == request.auth.uid
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time;
-        allow update: if isInteractiveUser() && isValidId(uid) && isValidId(checkinId)
+        allow update: if isAdmin() && isValidId(uid) && isValidId(checkinId)
           && exists(/databases/$(database)/documents/teachers/$(uid))
           && isValidWeeklyCheckin(incoming())
           && incoming().uid == existing().uid
           && incoming().createdAt == existing().createdAt
-          && incoming().updatedAt == request.time
-          && (
-            isAdmin()
-            || (
-              uid == request.auth.uid
-              && existing().uid == request.auth.uid
-              && incoming().diff(existing()).affectedKeys().hasOnly([
-                'teacherName', 'weekLabel', 'mood', 'wins', 'challenges', 'updatedAt'
-              ])
-            )
-          );
-        allow delete: if isInteractiveUser() && isValidId(uid) && isValidId(checkinId)
-          && (isAdmin() || (uid == request.auth.uid && existing().uid == request.auth.uid));
+          && incoming().updatedAt == request.time;
+        allow delete: if isAdmin() && isValidId(uid) && isValidId(checkinId);
       }
 
       // 2c. Private New Teacher Welcome Pack & Zoom Readiness Progress (Master Gate)
@@ -793,9 +811,8 @@ service cloud.firestore {
           && exists(/databases/$(database)/documents/curriculumMaps/$(levelId))
           && (isAdmin() || (incoming().authorUid == request.auth.uid && incoming().isSample == false));
         allow update: if false;
-        allow delete: if isInteractiveUser() && isValidId(levelId) && isValidId(commentId)
-          && exists(/databases/$(database)/documents/curriculumMaps/$(levelId))
-          && (isAdmin() || existing().authorUid == request.auth.uid);
+        allow delete: if isAdmin() && isValidId(levelId) && isValidId(commentId)
+          && exists(/databases/$(database)/documents/curriculumMaps/$(levelId));
       }
     }
 
@@ -1054,23 +1071,12 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && (isAdmin() || (incoming().teacherUid == request.auth.uid && incoming().isSample == false));
-      allow update: if isInteractiveUser() && isValidId(entryId)
+      allow update: if isAdmin() && isValidId(entryId)
         && isValidSyllabusEntry(incoming())
         && incoming().teacherUid == existing().teacherUid
         && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time
-        && (
-          isAdmin()
-          || (
-            existing().teacherUid == request.auth.uid
-            && incoming().diff(existing()).affectedKeys().hasOnly([
-              'levelName', 'className', 'weekLabel', 'plannedUnit', 'completedUnit',
-              'status', 'materialsGap', 'updatedByName', 'updatedAt'
-            ])
-          )
-        );
-      allow delete: if isInteractiveUser() && isValidId(entryId)
-        && (isAdmin() || existing().teacherUid == request.auth.uid);
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(entryId);
     }
 
     // 17. Hub Notifications (Teacher submission alerts for Admins + Important Notices & Personal Reminders from Admin)
@@ -1117,23 +1123,12 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && (isAdmin() || (uid == request.auth.uid && incoming().uid == request.auth.uid));
-      allow update: if isInteractiveUser() && isValidId(uid)
+      allow update: if isAdmin() && isValidId(uid)
         && isValidWeeklyMeetingVote(incoming())
         && incoming().uid == existing().uid
         && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time
-        && (
-          isAdmin()
-          || (
-            uid == request.auth.uid
-            && existing().uid == request.auth.uid
-            && incoming().diff(existing()).affectedKeys().hasOnly([
-              'teacherName', 'selectedOption', 'suggestedTime', 'note', 'updatedAt'
-            ])
-          )
-        );
-      allow delete: if isInteractiveUser() && isValidId(uid)
-        && (isAdmin() || (uid == request.auth.uid && existing().uid == request.auth.uid));
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(uid);
     }
 
     // 19. Admin collectionGroup read for teachers' weekly feedback & challenges
@@ -1164,21 +1159,12 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && (isAdmin() || (incoming().authorUid == request.auth.uid && incoming().status == 'open'));
-      allow update: if isInteractiveUser() && isValidId(itemId)
+      allow update: if isAdmin() && isValidId(itemId)
         && isValidMeetingAgendaItem(incoming())
         && incoming().authorUid == existing().authorUid
         && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time
-        && (
-          isAdmin()
-          || (
-            existing().authorUid == request.auth.uid
-            && existing().status == 'open'
-            && incoming().diff(existing()).affectedKeys().hasOnly(['topic', 'details', 'updatedAt'])
-          )
-        );
-      allow delete: if isInteractiveUser() && isValidId(itemId)
-        && (isAdmin() || existing().authorUid == request.auth.uid);
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(itemId);
     }
 
     // 22. New Teacher Welcome Pack & Orientation Videos (Admin manages, all allowed users read)
@@ -1215,23 +1201,12 @@ service cloud.firestore {
             && incoming().reviewedBy == ''
           )
         );
-      allow update: if isInteractiveUser() && isValidId(planId)
+      allow update: if isAdmin() && isValidId(planId)
         && isValidLessonPlan(incoming())
         && incoming().teacherUid == existing().teacherUid
         && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time
-        && (
-          isAdmin()
-          || (
-            existing().teacherUid == request.auth.uid
-            && incoming().diff(existing()).affectedKeys().hasOnly([
-              'level', 'className', 'weekLabel', 'lessonObjective',
-              'stagesSummary', 'planUrl', 'updatedAt'
-            ])
-          )
-        );
-      allow delete: if isInteractiveUser() && isValidId(planId)
-        && (isAdmin() || existing().teacherUid == request.auth.uid);
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(planId);
     }
 
     // 24. Registered Signed-In Users & Live Online Presence (Contains PII: email — strictly self + Admin ONLY)
@@ -1244,6 +1219,7 @@ service cloud.firestore {
         && isValidUserPresence(incoming())
         && incoming().uid == request.auth.uid
         && incoming().email == request.auth.token.email.lower()
+        && (isAdmin() || incoming().role == 'viewer')
         && incoming().firstSignedInAt == request.time
         && incoming().lastSeenAt == request.time;
       allow update: if isVerified() && isValidId(uid)
@@ -1253,13 +1229,19 @@ service cloud.firestore {
         && incoming().email == request.auth.token.email.lower()
         && incoming().firstSignedInAt == existing().firstSignedInAt
         && incoming().lastSeenAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly([
-          'displayName', 'role', 'photoUrl', 'isOnline', 'currentTab', 'lastSeenAt'
-        ]);
+        && (
+          isAdmin()
+          || (
+            incoming().role == existing().role
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'photoUrl', 'isOnline', 'currentTab', 'lastSeenAt'
+            ])
+          )
+        );
       allow delete: if isAdmin() && isValidId(uid);
     }
 
-    // 25. YAO Lesson Planning and Observation Hub Shared Links & Update Date (Admin writes, all allowed users read)
+    // 25. YAO Lesson Planning and Observation Hub Shared Date (Admin writes, all allowed users read)
     match /lessonObsHub/{docId} {
       allow get: if isAllowedUser() && isValidId(docId);
       allow list: if isAdmin();
@@ -1270,6 +1252,67 @@ service cloud.firestore {
         && isValidLessonObsHub(incoming())
         && incoming().updatedAt == request.time;
       allow delete: if isAdmin() && isValidId(docId);
+    }
+
+    // 26. Authoritative User Accounts & Roles (users/{uid}.role in ['admin', 'founder', 'teacher', 'viewer'])
+    // Contains PII (email): strictly self + admin readable. ONLY admin can change any role.
+    match /users/{uid} {
+      allow get: if isValidId(uid)
+        && (isAdmin() || (isVerified() && uid == request.auth.uid));
+      allow list: if isAdmin();
+      allow create: if isVerified() && isValidId(uid)
+        && isValidUserAccount(incoming())
+        && incoming().uid == uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            uid == request.auth.uid
+            && incoming().email == request.auth.token.email.lower()
+            && (
+              incoming().role == 'viewer'
+              || (
+                exists(/databases/$(database)/documents/allowlist/$(myEmailKey()))
+                && get(/databases/$(database)/documents/allowlist/$(myEmailKey())).data.role in ['founder', 'teacher', 'viewer']
+                && incoming().role == get(/databases/$(database)/documents/allowlist/$(myEmailKey())).data.role
+              )
+            )
+          )
+        );
+      allow update: if isVerified() && isValidId(uid)
+        && isValidUserAccount(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            uid == request.auth.uid
+            && incoming().role == existing().role
+            && incoming().updatedBy == existing().updatedBy
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'photoUrl', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+
+    // 27. Admin-Managed Site Links (Anyone signed in can read; ONLY users/{uid}.role == 'admin' can write; https:// only)
+    match /siteLinks/{linkId} {
+      allow get: if isAllowedUser() && isValidId(linkId);
+      allow list: if isAllowedUser();
+      allow create: if isAdmin() && isValidId(linkId)
+        && isValidSiteLink(incoming())
+        && incoming().id == linkId
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(linkId)
+        && isValidSiteLink(incoming())
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(linkId);
     }
   }
 }
