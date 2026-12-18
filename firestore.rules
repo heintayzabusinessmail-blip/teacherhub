@@ -614,6 +614,27 @@ service cloud.firestore {
         && data.lastSeenAt is timestamp;
     }
 
+    function isValidLessonObsHub(data) {
+      return data.keys().hasAll([
+          'link1', 'link2', 'link3', 'link4', 'link5', 'link6', 'link7',
+          'lastUpdatedDate', 'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'link1', 'link2', 'link3', 'link4', 'link5', 'link6', 'link7',
+          'lastUpdatedDate', 'updatedBy', 'updatedAt'
+        ])
+        && isValidString(data.link1, 0, 600)
+        && isValidString(data.link2, 0, 600)
+        && isValidString(data.link3, 0, 600)
+        && isValidString(data.link4, 0, 600)
+        && isValidString(data.link5, 0, 600)
+        && isValidString(data.link6, 0, 600)
+        && isValidString(data.link7, 0, 600)
+        && isValidString(data.lastUpdatedDate, 0, 120)
+        && isValidString(data.updatedBy, 1, 120)
+        && data.updatedAt is timestamp;
+    }
+
     // =========================================================================
     // Collection Match Blocks (All Collections Secured)
     // =========================================================================
@@ -1236,6 +1257,19 @@ service cloud.firestore {
           'displayName', 'role', 'photoUrl', 'isOnline', 'currentTab', 'lastSeenAt'
         ]);
       allow delete: if isAdmin() && isValidId(uid);
+    }
+
+    // 25. YAO Lesson Planning and Observation Hub Shared Links & Update Date (Admin writes, all allowed users read)
+    match /lessonObsHub/{docId} {
+      allow get: if isAllowedUser() && isValidId(docId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(docId)
+        && isValidLessonObsHub(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(docId)
+        && isValidLessonObsHub(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(docId);
     }
   }
 }

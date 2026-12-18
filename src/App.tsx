@@ -14,6 +14,7 @@ import { TeacherGuidePage } from './pages/TeacherGuidePage';
 import { MeetingsPage } from './pages/MeetingsPage';
 import { VoicePage } from './pages/VoicePage';
 import { ToolsPage } from './pages/ToolsPage';
+import { LessonObsHubPage } from './pages/LessonObsHubPage';
 import { GoodPracticePage } from './pages/GoodPracticePage';
 import { AdminPage } from './pages/AdminPage';
 import { BRAND } from './content/planContent';
@@ -114,6 +115,7 @@ function HubRouter() {
       {activeTab === 'meetings' && <MeetingsPage onNavigate={setActiveTab} />}
       {activeTab === 'voice' && <VoicePage />}
       {activeTab === 'tools' && <ToolsPage />}
+      {activeTab === 'lesson-obs-hub' && <LessonObsHubPage />}
       {activeTab === 'good-practice' && <GoodPracticePage />}
       {activeTab === 'admin' && <AdminPage onNavigate={setActiveTab} />}
     </AppShell>

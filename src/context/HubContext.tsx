@@ -32,6 +32,7 @@ import type {
   HelloPost,
   HubConfigDoc,
   HubNotification,
+  LessonObsHubDoc,
   LessonPlanSubmission,
   MeetingAgendaItem,
   NeedsSurveyDoc,
@@ -98,6 +99,7 @@ interface HubContextValue {
   welcomePackItems: WelcomePackItem[];
   myWelcomeProgress: WelcomeProgressDoc | null;
   lessonPlans: LessonPlanSubmission[];
+  lessonObsHub: LessonObsHubDoc | null;
   userPresences: UserPresenceDoc[];
   reportActiveTab: (tab: string) => void;
   hasSampleData: boolean;
@@ -156,6 +158,7 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
   const [welcomePackItems, setWelcomePackItems] = useState<WelcomePackItem[]>([]);
   const [myWelcomeProgress, setMyWelcomeProgress] = useState<WelcomeProgressDoc | null>(null);
   const [lessonPlans, setLessonPlans] = useState<LessonPlanSubmission[]>([]);
+  const [lessonObsHub, setLessonObsHub] = useState<LessonObsHubDoc | null>(null);
   const [userPresences, setUserPresences] = useState<UserPresenceDoc[]>([]);
   const activeTabRef = useRef<string>('home');
   const presenceDocExistsRef = useRef<boolean>(false);
@@ -274,6 +277,7 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
       setWelcomePackItems([]);
       setMyWelcomeProgress(null);
       setLessonPlans([]);
+      setLessonObsHub(null);
       setUserPresences([]);
       presenceDocExistsRef.current = false;
       setProfileLoaded(false);
@@ -739,6 +743,19 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
       )
     );
 
+    // 15b. YAO Lesson Planning and Observation Hub Shared Links & Update Date
+    unsubs.push(
+      onSnapshot(
+        doc(db, 'lessonObsHub', 'current'),
+        (snap) => {
+          setLessonObsHub(
+            snap.exists() ? ({ ...(snap.data() as LessonObsHubDoc), id: snap.id }) : null
+          );
+        },
+        (err) => reportSnapshotError(err, OperationType.GET, 'lessonObsHub/current')
+      )
+    );
+
     // 16. Monday Academic Meeting Agenda Items
     unsubs.push(
       onSnapshot(
@@ -985,6 +1002,7 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
     welcomePackItems,
     myWelcomeProgress,
     lessonPlans,
+    lessonObsHub,
     userPresences,
     reportActiveTab,
     hasSampleData,

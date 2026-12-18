@@ -13,6 +13,7 @@ export type NavTab =
   | 'meetings'
   | 'voice'
   | 'tools'
+  | 'lesson-obs-hub'
   | 'good-practice'
   | 'admin';
 
@@ -399,4 +400,18 @@ export interface UserPresenceDoc {
   currentTab: string;
   firstSignedInAt?: Timestamp | null;
   lastSeenAt?: Timestamp | null;
+}
+
+export interface LessonObsHubDoc {
+  id: string;
+  link1: string;
+  link2: string;
+  link3: string;
+  link4: string;
+  link5: string;
+  link6: string;
+  link7: string;
+  lastUpdatedDate: string;
+  updatedBy: string;
+  updatedAt?: Timestamp | null;
 }

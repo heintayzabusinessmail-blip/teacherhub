@@ -6,6 +6,7 @@ import {
   ClipboardList,
   Compass,
   Eye,
+  FileCheck2,
   FolderOpen,
   GraduationCap,
   Home,
@@ -53,6 +54,7 @@ const ALL_NAV_ITEMS: NavItemDef[] = [
   { id: 'training', label: 'Training', shortLabel: 'Training', icon: GraduationCap, group: 'team' },
   { id: 'voice', label: 'Teacher Voice & FAQ', shortLabel: 'Voice', icon: MessageSquare, group: 'team' },
   { id: 'tools', label: 'Lesson Plans & Tools', shortLabel: 'Tools', icon: ClipboardList, group: 'team' },
+  { id: 'lesson-obs-hub', label: 'Planning & Observation', shortLabel: 'Plan & Obs', icon: FileCheck2, group: 'team' },
   { id: 'good-practice', label: 'Good Practice', shortLabel: 'Practice', icon: BookOpen, group: 'team' },
   { id: 'admin', label: 'Admin Dashboard', shortLabel: 'Admin', icon: Shield, group: 'admin' },
 ];

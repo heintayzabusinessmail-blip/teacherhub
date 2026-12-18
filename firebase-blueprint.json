@@ -682,6 +682,35 @@
         "firstSignedInAt",
         "lastSeenAt"
       ]
+    },
+    "LessonObsHub": {
+      "title": "LessonObsHub",
+      "description": "Admin-managed links ([LINK 1]..[LINK 7]) and last-updated date for the YAO Lesson Planning and Observation Hub.",
+      "type": "object",
+      "properties": {
+        "link1": { "type": "string", "maxLength": 600 },
+        "link2": { "type": "string", "maxLength": 600 },
+        "link3": { "type": "string", "maxLength": 600 },
+        "link4": { "type": "string", "maxLength": 600 },
+        "link5": { "type": "string", "maxLength": 600 },
+        "link6": { "type": "string", "maxLength": 600 },
+        "link7": { "type": "string", "maxLength": 600 },
+        "lastUpdatedDate": { "type": "string", "maxLength": 120 },
+        "updatedBy": { "type": "string", "maxLength": 120 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "link1",
+        "link2",
+        "link3",
+        "link4",
+        "link5",
+        "link6",
+        "link7",
+        "lastUpdatedDate",
+        "updatedBy",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -788,6 +817,10 @@
     "/userPresence/{uid}": {
       "schema": { "$ref": "#/entities/UserPresence" },
       "description": "PII-isolated registry of every signed-in user email and real-time online heartbeat visible to admins."
+    },
+    "/lessonObsHub/{docId}": {
+      "schema": { "$ref": "#/entities/LessonObsHub" },
+      "description": "Shared links and last-updated date for the YAO Lesson Planning and Observation Hub."
     }
   }
 }
