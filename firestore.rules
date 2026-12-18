@@ -62,6 +62,18 @@ service cloud.firestore {
         );
     }
 
+    function isFounder() {
+      return isVerified()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'founder';
+    }
+
+    function isTeacher() {
+      return isVerified()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'teacher';
+    }
+
     function isValidString(val, minLen, maxLen) {
       return val is string && val.size() >= minLen && val.size() <= maxLen;
     }
@@ -673,6 +685,72 @@ service cloud.firestore {
         && isValidString(data.page, 1, 80)
         && isValidString(data.description, 0, 400)
         && isValidString(data.updatedBy, 1, 120)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTeacherFolder(data) {
+      return data.keys().hasAll(['uid', 'name', 'levelsTaught', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'name', 'levelsTaught', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isValidString(data.name, 1, 120)
+        && isValidStringList(data.levelsTaught, 10)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTeacherFolderPlan(data) {
+      return data.keys().hasAll([
+          'teacherUid', 'teacherName', 'level', 'lesson', 'classDate', 'framework',
+          'mainAim', 'smallerAims', 'targetLanguage', 'stages', 'anticipatedProblems',
+          'homework', 'question', 'fileUrl', 'fileName', 'status',
+          'feedback', 'feedbackBy', 'feedbackAt', 'teacherReply', 'repliedAt',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'teacherUid', 'teacherName', 'level', 'lesson', 'classDate', 'framework',
+          'mainAim', 'smallerAims', 'targetLanguage', 'stages', 'anticipatedProblems',
+          'homework', 'question', 'fileUrl', 'fileName', 'status',
+          'feedback', 'feedbackBy', 'feedbackAt', 'teacherReply', 'repliedAt',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.teacherUid)
+        && isValidString(data.teacherName, 1, 120)
+        && data.level in ['A1', 'A2', 'B1', 'B1+', 'B2', 'C1']
+        && isValidString(data.lesson, 1, 60)
+        && isValidString(data.classDate, 0, 60)
+        && data.framework in ['PPP', 'TBL speaking', 'TBL writing', 'Other']
+        && isValidString(data.mainAim, 1, 1000)
+        && isValidString(data.smallerAims, 0, 1000)
+        && isValidString(data.targetLanguage, 0, 1000)
+        && isValidString(data.stages, 1, 8000)
+        && isValidString(data.anticipatedProblems, 0, 2500)
+        && isValidString(data.homework, 0, 800)
+        && isValidString(data.question, 0, 1000)
+        && isValidHttpsUrlOrEmpty(data.fileUrl, 800)
+        && isValidString(data.fileName, 0, 200)
+        && data.status in ['submitted', 'feedback_sent']
+        && isValidString(data.feedback, 0, 4000)
+        && isValidString(data.feedbackBy, 0, 120)
+        && (data.feedbackAt == null || data.feedbackAt is timestamp)
+        && isValidString(data.teacherReply, 0, 2000)
+        && (data.repliedAt == null || data.repliedAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTeacherPlanFeedback(data) {
+      return data.keys().hasAll([
+          'teacherUid', 'planId', 'authorUid', 'authorName', 'body', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'teacherUid', 'planId', 'authorUid', 'authorName', 'body', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.teacherUid)
+        && isValidId(data.planId)
+        && isValidId(data.authorUid)
+        && isValidString(data.authorName, 1, 120)
+        && isValidString(data.body, 1, 4000)
+        && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
@@ -1313,6 +1391,147 @@ service cloud.firestore {
         && incoming().id == existing().id
         && incoming().updatedAt == request.time;
       allow delete: if isAdmin() && isValidId(linkId);
+    }
+
+    // 28. Private Teacher Lesson Plan Folders (Owner teacher r/w own only; Founder read-only all; Admin full access; Viewers & other teachers denied)
+    match /teacherFolders/{teacherUid} {
+      allow get: if isValidId(teacherUid)
+        && (isAdmin() || isFounder() || (isTeacher() && teacherUid == request.auth.uid));
+      allow list: if isAdmin()
+        || isFounder()
+        || (isTeacher() && resource.data.uid == request.auth.uid);
+      allow create: if isValidId(teacherUid)
+        && isValidTeacherFolder(incoming())
+        && incoming().uid == teacherUid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isAdmin() || (isTeacher() && teacherUid == request.auth.uid));
+      allow update: if isValidId(teacherUid)
+        && isValidTeacherFolder(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isTeacher()
+            && teacherUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'levelsTaught', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(teacherUid) && isAdmin();
+
+      // 28a. Teacher Lesson Plans inside teacherFolders/{teacherUid}/plans/{planId}
+      // Teachers can create plans, edit/delete ONLY while status == 'submitted', and reply once feedback_sent, but NEVER write feedback.
+      match /plans/{planId} {
+        allow get: if isValidId(teacherUid) && isValidId(planId)
+          && (isAdmin() || isFounder() || (isTeacher() && teacherUid == request.auth.uid));
+        allow list: if isValidId(teacherUid)
+          && (
+            isAdmin()
+            || isFounder()
+            || (isTeacher() && teacherUid == request.auth.uid && resource.data.teacherUid == request.auth.uid)
+          );
+        allow create: if isValidId(teacherUid) && isValidId(planId)
+          && isValidTeacherFolderPlan(incoming())
+          && incoming().teacherUid == teacherUid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/teacherFolders/$(teacherUid))
+          && (
+            isAdmin()
+            || (
+              isTeacher()
+              && teacherUid == request.auth.uid
+              && incoming().status == 'submitted'
+              && incoming().feedback == ''
+              && incoming().feedbackBy == ''
+              && incoming().feedbackAt == null
+              && incoming().teacherReply == ''
+              && incoming().repliedAt == null
+            )
+          );
+        allow update: if isValidId(teacherUid) && isValidId(planId)
+          && isValidTeacherFolderPlan(incoming())
+          && incoming().teacherUid == existing().teacherUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/teacherFolders/$(teacherUid))
+          && (
+            isAdmin()
+            || (
+              // Action 1: Teacher edits own plan ONLY while status == 'submitted' (never touches feedback)
+              isTeacher()
+              && teacherUid == request.auth.uid
+              && existing().status == 'submitted'
+              && incoming().status == 'submitted'
+              && incoming().feedback == existing().feedback
+              && incoming().feedbackBy == existing().feedbackBy
+              && incoming().feedbackAt == existing().feedbackAt
+              && incoming().teacherReply == existing().teacherReply
+              && incoming().repliedAt == existing().repliedAt
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'teacherName', 'level', 'lesson', 'classDate', 'framework',
+                'mainAim', 'smallerAims', 'targetLanguage', 'stages',
+                'anticipatedProblems', 'homework', 'question',
+                'fileUrl', 'fileName', 'updatedAt'
+              ])
+            )
+            || (
+              // Action 2: Teacher saves My reply ONLY after feedback is sent (never touches plan or feedback)
+              isTeacher()
+              && teacherUid == request.auth.uid
+              && existing().status == 'feedback_sent'
+              && incoming().status == 'feedback_sent'
+              && incoming().feedback == existing().feedback
+              && incoming().feedbackBy == existing().feedbackBy
+              && incoming().feedbackAt == existing().feedbackAt
+              && incoming().repliedAt == request.time
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'teacherReply', 'repliedAt', 'updatedAt'
+              ])
+            )
+          );
+        allow delete: if isValidId(teacherUid) && isValidId(planId)
+          && (
+            isAdmin()
+            || (isTeacher() && teacherUid == request.auth.uid && existing().status == 'submitted')
+          );
+
+        // 28b. Admin-only feedback subcollection (teachers can read own, never write)
+        match /feedback/{feedbackId} {
+          allow get: if isValidId(teacherUid) && isValidId(planId) && isValidId(feedbackId)
+            && (isAdmin() || isFounder() || (isTeacher() && teacherUid == request.auth.uid));
+          allow list: if isValidId(teacherUid) && isValidId(planId)
+            && (
+              isAdmin()
+              || isFounder()
+              || (isTeacher() && teacherUid == request.auth.uid && resource.data.teacherUid == request.auth.uid)
+            );
+          allow create: if isAdmin() && isValidId(teacherUid) && isValidId(planId) && isValidId(feedbackId)
+            && isValidTeacherPlanFeedback(incoming())
+            && incoming().teacherUid == teacherUid
+            && incoming().planId == planId
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time
+            && exists(/databases/$(database)/documents/teacherFolders/$(teacherUid)/plans/$(planId));
+          allow update: if isAdmin() && isValidId(teacherUid) && isValidId(planId) && isValidId(feedbackId)
+            && isValidTeacherPlanFeedback(incoming())
+            && incoming().teacherUid == existing().teacherUid
+            && incoming().planId == existing().planId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time;
+          allow delete: if isAdmin() && isValidId(teacherUid) && isValidId(planId) && isValidId(feedbackId);
+        }
+      }
+    }
+
+    // 29. Admin & Founder collectionGroup read for teacherFolders/{teacherUid}/plans
+    match /{path=**}/plans/{planId} {
+      allow get: if isValidId(planId) && (isAdmin() || isFounder());
+      allow list: if isAdmin() || isFounder();
     }
   }
 }

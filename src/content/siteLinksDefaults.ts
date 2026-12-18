@@ -29,6 +29,13 @@ export interface DefaultSiteLinkSeed {
  */
 export const DEFAULT_SITE_LINKS: DefaultSiteLinkSeed[] = [
   {
+    id: 'plan-template',
+    label: 'Get the template (make your copy)',
+    url: '',
+    page: 'Planning & Observation',
+    description: 'Make your own copy, fill it in, then send it to Tr Hein.',
+  },
+  {
     id: 'plan-empower-lesson-plans',
     label: 'Open the full Empower lesson plans (Google Sheet)',
     url: '',

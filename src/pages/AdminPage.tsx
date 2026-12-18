@@ -59,6 +59,7 @@ import {
 import { downloadMonth1ReportPdf } from '../utils/pdfExport';
 import { clearAllSampleData, seedFictionalSampleData } from '../utils/seedData';
 import { MyMonth1Page } from './MyMonth1Page';
+import { AdminTeacherFoldersTab } from '../components/AdminTeacherFoldersTab';
 import type { NavTab, ObservationDoc, SiteLinkDoc, UserPresenceDoc, UserRole } from '../types';
 
 interface AdminPageProps {
@@ -79,6 +80,7 @@ const TAB_LABELS: Record<string, string> = {
   voice: 'Teacher Voice & FAQ',
   tools: 'Lesson Plans & Tools',
   'lesson-obs-hub': 'Planning & Observation Hub',
+  'my-folder': 'My folder',
   'good-practice': 'Good Practice',
   admin: 'Admin Dashboard',
 };
@@ -94,6 +96,7 @@ type AdminSubTab =
   | 'overview'
   | 'users'
   | 'links'
+  | 'teacher-folders'
   | 'active-users'
   | 'my-month-1'
   | 'submissions'
@@ -131,6 +134,7 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
     syllabusEntries,
     allWeeklyCheckins,
     userPresences,
+    allTeacherFolderPlans,
     hasSampleData,
   } = useHub();
 
@@ -672,6 +676,7 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
             { id: 'overview', label: 'Progress & Targets' },
             { id: 'users', label: `Users (${mergedUsers.length})` },
             { id: 'links', label: `Links (${sortedSiteLinks.length})` },
+            { id: 'teacher-folders', label: `Teacher Folders (${allTeacherFolderPlans.length})` },
             {
               id: 'active-users',
               label: `Live Presence (${onlineUsersCount} online)`,
@@ -2484,6 +2489,7 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
           </div>
         </section>
       )}
+      {subTab === 'teacher-folders' && <AdminTeacherFoldersTab />}
       <SiteLinkEditorModal
         link={editingLink}
         open={linkModalOpen}

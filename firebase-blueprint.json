@@ -742,6 +742,89 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "label", "url", "page", "description", "updatedBy", "updatedAt"]
+    },
+    "TeacherFolder": {
+      "title": "TeacherFolder",
+      "description": "Private teacher folder root document stored at teacherFolders/{teacherUid}. Readable only by owner teacher, admin, and founder.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 120 },
+        "levelsTaught": { "type": "array", "description": "Levels taught by the teacher (max 10 items)." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "levelsTaught", "createdAt", "updatedAt"]
+    },
+    "TeacherFolderPlan": {
+      "title": "TeacherFolderPlan",
+      "description": "Private teacher lesson plan submission stored at teacherFolders/{teacherUid}/plans/{planId}. Teacher can edit/delete only while status is submitted and can never write feedback.",
+      "type": "object",
+      "properties": {
+        "teacherUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "teacherName": { "type": "string", "maxLength": 120 },
+        "level": { "type": "string", "enum": ["A1", "A2", "B1", "B1+", "B2", "C1"] },
+        "lesson": { "type": "string", "maxLength": 60 },
+        "classDate": { "type": "string", "maxLength": 60 },
+        "framework": { "type": "string", "enum": ["PPP", "TBL speaking", "TBL writing", "Other"] },
+        "mainAim": { "type": "string", "maxLength": 1000 },
+        "smallerAims": { "type": "string", "maxLength": 1000 },
+        "targetLanguage": { "type": "string", "maxLength": 1000 },
+        "stages": { "type": "string", "maxLength": 8000 },
+        "anticipatedProblems": { "type": "string", "maxLength": 2500 },
+        "homework": { "type": "string", "maxLength": 800 },
+        "question": { "type": "string", "maxLength": 1000 },
+        "fileUrl": { "type": "string", "maxLength": 800, "pattern": "^(|https://.+)$" },
+        "fileName": { "type": "string", "maxLength": 200 },
+        "status": { "type": "string", "enum": ["submitted", "feedback_sent"] },
+        "feedback": { "type": "string", "maxLength": 4000 },
+        "feedbackBy": { "type": "string", "maxLength": 120 },
+        "feedbackAt": { "type": "string", "format": "date-time" },
+        "teacherReply": { "type": "string", "maxLength": 2000 },
+        "repliedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "teacherUid",
+        "teacherName",
+        "level",
+        "lesson",
+        "classDate",
+        "framework",
+        "mainAim",
+        "smallerAims",
+        "targetLanguage",
+        "stages",
+        "anticipatedProblems",
+        "homework",
+        "question",
+        "fileUrl",
+        "fileName",
+        "status",
+        "feedback",
+        "feedbackBy",
+        "feedbackAt",
+        "teacherReply",
+        "repliedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TeacherPlanFeedback": {
+      "title": "TeacherPlanFeedback",
+      "description": "Admin-only feedback note stored under teacherFolders/{teacherUid}/plans/{planId}/feedback/{feedbackId}.",
+      "type": "object",
+      "properties": {
+        "teacherUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "planId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "maxLength": 120 },
+        "body": { "type": "string", "maxLength": 4000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["teacherUid", "planId", "authorUid", "authorName", "body", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -860,6 +943,18 @@
     "/siteLinks/{linkId}": {
       "schema": { "$ref": "#/entities/SiteLink" },
       "description": "Admin-managed HTTPS links attached to pages across the YAO English Teacher Hub."
+    },
+    "/teacherFolders/{teacherUid}": {
+      "schema": { "$ref": "#/entities/TeacherFolder" },
+      "description": "Private teacher folder metadata accessible only to the owning teacher, admin, and read-only founder."
+    },
+    "/teacherFolders/{teacherUid}/plans/{planId}": {
+      "schema": { "$ref": "#/entities/TeacherFolderPlan" },
+      "description": "Teacher lesson plans, HTTPS file links, admin feedback, and teacher replies scoped strictly to the owning teacher, admin, and read-only founder."
+    },
+    "/teacherFolders/{teacherUid}/plans/{planId}/feedback/{feedbackId}": {
+      "schema": { "$ref": "#/entities/TeacherPlanFeedback" },
+      "description": "Admin-written feedback records for a teacher lesson plan; teachers can never write feedback."
     }
   }
 }

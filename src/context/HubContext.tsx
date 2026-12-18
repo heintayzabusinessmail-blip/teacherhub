@@ -42,6 +42,8 @@ import type {
   ResourceItem,
   SiteLinkDoc,
   SyllabusEntry,
+  TeacherFolderDoc,
+  TeacherFolderPlanDoc,
   TeacherProfile,
   TeacherResourceState,
   TeacherWeeklyCheckin,
@@ -66,6 +68,7 @@ interface HubContextValue {
   isPrimaryOwner: boolean;
   isAdmin: boolean;
   isFounder: boolean;
+  isTeacher: boolean;
   isViewer: boolean;
   canInteract: boolean;
   myProfile: TeacherProfile | null;
@@ -108,6 +111,13 @@ interface HubContextValue {
   siteLinks: SiteLinkDoc[];
   users: UserAccountDoc[];
   userPresences: UserPresenceDoc[];
+  myTeacherFolder: TeacherFolderDoc | null;
+  myTeacherFolderPlans: TeacherFolderPlanDoc[];
+  allTeacherFolders: TeacherFolderDoc[];
+  allTeacherFolderPlans: TeacherFolderPlanDoc[];
+  unseenFolderFeedbackCount: number;
+  seenFolderFeedbackMap: Record<string, number>;
+  markFolderPlanFeedbackSeen: (planId: string, feedbackMillis: number) => void;
   reportActiveTab: (tab: string) => void;
   hasSampleData: boolean;
 }
@@ -169,6 +179,11 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
   const [rawSiteLinks, setRawSiteLinks] = useState<SiteLinkDoc[]>([]);
   const [users, setUsers] = useState<UserAccountDoc[]>([]);
   const [userPresences, setUserPresences] = useState<UserPresenceDoc[]>([]);
+  const [myTeacherFolder, setMyTeacherFolder] = useState<TeacherFolderDoc | null>(null);
+  const [myTeacherFolderPlans, setMyTeacherFolderPlans] = useState<TeacherFolderPlanDoc[]>([]);
+  const [allTeacherFolders, setAllTeacherFolders] = useState<TeacherFolderDoc[]>([]);
+  const [allTeacherFolderPlans, setAllTeacherFolderPlans] = useState<TeacherFolderPlanDoc[]>([]);
+  const [seenFolderFeedbackMap, setSeenFolderFeedbackMap] = useState<Record<string, number>>({});
   const activeTabRef = useRef<string>('home');
   const presenceDocExistsRef = useRef<boolean>(false);
   const siteLinksSeededRef = useRef<boolean>(false);
@@ -313,8 +328,51 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
   const isPrimaryOwner = user?.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL;
   const isAdmin = role === 'admin';
   const isFounder = role === 'founder';
+  const isTeacher = role === 'teacher';
   const isViewer = role === 'viewer';
   const canInteract = role === 'admin' || role === 'teacher';
+
+  // Load teacher's seen feedback timestamps from localStorage
+  useEffect(() => {
+    if (!user?.uid) {
+      setSeenFolderFeedbackMap({});
+      return;
+    }
+    try {
+      const raw = window.localStorage.getItem(`yao_seen_folder_feedback_${user.uid}`);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Record<string, number>;
+        if (parsed && typeof parsed === 'object') {
+          setSeenFolderFeedbackMap(parsed);
+          return;
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+    setSeenFolderFeedbackMap({});
+  }, [user?.uid]);
+
+  const markFolderPlanFeedbackSeen = useCallback(
+    (planId: string, feedbackMillis: number) => {
+      if (!user?.uid || !planId) return;
+      const stamped = Math.max(feedbackMillis || 0, Date.now());
+      setSeenFolderFeedbackMap((prev) => {
+        if ((prev[planId] ?? 0) >= feedbackMillis && feedbackMillis > 0) return prev;
+        const next = { ...prev, [planId]: stamped };
+        try {
+          window.localStorage.setItem(
+            `yao_seen_folder_feedback_${user.uid}`,
+            JSON.stringify(next)
+          );
+        } catch {
+          // ignore storage errors
+        }
+        return next;
+      });
+    },
+    [user?.uid]
+  );
 
   // Live Firestore subscriptions (only when authenticated AND allowlisted!)
   useEffect(() => {
@@ -349,6 +407,10 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
       setRawSiteLinks([]);
       setUsers([]);
       setUserPresences([]);
+      setMyTeacherFolder(null);
+      setMyTeacherFolderPlans([]);
+      setAllTeacherFolders([]);
+      setAllTeacherFolderPlans([]);
       presenceDocExistsRef.current = false;
       siteLinksSeededRef.current = false;
       setProfileLoaded(false);
@@ -948,10 +1010,81 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
       setLessonPlans([]);
     }
 
+    // 21. Private Teacher Lesson Plan Folders (teacherFolders/{uid} and plans)
+    // Strictly role-scoped: teacher reads ONLY own folder; admin & founder read all; viewers never subscribe.
+    if (isTeacher) {
+      unsubs.push(
+        onSnapshot(
+          doc(db, 'teacherFolders', uid),
+          (snap) => {
+            setMyTeacherFolder(
+              snap.exists() ? ({ ...(snap.data() as TeacherFolderDoc), uid: snap.id }) : null
+            );
+          },
+          (err) => reportSnapshotError(err, OperationType.GET, `teacherFolders/${uid}`)
+        )
+      );
+      unsubs.push(
+        onSnapshot(
+          query(
+            collection(db, 'teacherFolders', uid, 'plans'),
+            where('teacherUid', '==', uid)
+          ),
+          (snap) => {
+            const list = snap.docs.map((d) => ({
+              ...(d.data() as TeacherFolderPlanDoc),
+              id: d.id,
+            }));
+            list.sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0));
+            setMyTeacherFolderPlans(list);
+          },
+          (err) => reportSnapshotError(err, OperationType.LIST, `teacherFolders/${uid}/plans`)
+        )
+      );
+      setAllTeacherFolders([]);
+      setAllTeacherFolderPlans([]);
+    } else if (isAdmin || isFounder) {
+      setMyTeacherFolder(null);
+      setMyTeacherFolderPlans([]);
+      unsubs.push(
+        onSnapshot(
+          collection(db, 'teacherFolders'),
+          (snap) => {
+            const list = snap.docs.map((d) => ({
+              ...(d.data() as TeacherFolderDoc),
+              uid: d.id,
+            }));
+            list.sort((a, b) => a.name.localeCompare(b.name));
+            setAllTeacherFolders(list);
+          },
+          (err) => reportSnapshotError(err, OperationType.LIST, 'teacherFolders/all')
+        )
+      );
+      unsubs.push(
+        onSnapshot(
+          collectionGroup(db, 'plans'),
+          (snap) => {
+            const list = snap.docs.map((d) => ({
+              ...(d.data() as TeacherFolderPlanDoc),
+              id: d.id,
+            }));
+            list.sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0));
+            setAllTeacherFolderPlans(list);
+          },
+          (err) => reportSnapshotError(err, OperationType.LIST, 'teacherFolders/plans/all')
+        )
+      );
+    } else {
+      setMyTeacherFolder(null);
+      setMyTeacherFolderPlans([]);
+      setAllTeacherFolders([]);
+      setAllTeacherFolderPlans([]);
+    }
+
     return () => {
       unsubs.forEach((u) => u());
     };
-  }, [user, isAllowed, isAdmin, canInteract]);
+  }, [user, isAllowed, isAdmin, isFounder, isTeacher, canInteract]);
 
   const myProfile = useMemo(() => {
     if (!user) return null;
@@ -1092,6 +1225,17 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
     );
   }, [teachers, resources, trainingSessions, curriculumMaps, faqs, syllabusEntries]);
 
+  const unseenFolderFeedbackCount = useMemo(() => {
+    if (!isTeacher) return 0;
+    return myTeacherFolderPlans.filter((plan) => {
+      if (plan.status !== 'feedback_sent') return false;
+      const feedbackMs =
+        plan.feedbackAt?.toMillis?.() ?? plan.updatedAt?.toMillis?.() ?? 1;
+      const seenMs = seenFolderFeedbackMap[plan.id] ?? 0;
+      return seenMs < feedbackMs;
+    }).length;
+  }, [isTeacher, myTeacherFolderPlans, seenFolderFeedbackMap]);
+
   const value: HubContextValue = {
     user,
     authLoading,
@@ -1102,6 +1246,7 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
     isPrimaryOwner,
     isAdmin,
     isFounder,
+    isTeacher,
     isViewer,
     canInteract,
     myProfile,
@@ -1142,6 +1287,13 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
     siteLinks,
     users,
     userPresences,
+    myTeacherFolder,
+    myTeacherFolderPlans,
+    allTeacherFolders,
+    allTeacherFolderPlans,
+    unseenFolderFeedbackCount,
+    seenFolderFeedbackMap,
+    markFolderPlanFeedbackSeen,
     reportActiveTab,
     hasSampleData,
   };

@@ -7,6 +7,7 @@ import {
   Compass,
   Eye,
   FileCheck2,
+  Folder,
   FolderOpen,
   GraduationCap,
   Home,
@@ -41,6 +42,7 @@ interface NavItemDef {
   shortLabel: string;
   icon: React.ComponentType<{ className?: string }>;
   group: 'core' | 'team' | 'admin';
+  teacherOnly?: boolean;
 }
 
 const ALL_NAV_ITEMS: NavItemDef[] = [
@@ -55,6 +57,7 @@ const ALL_NAV_ITEMS: NavItemDef[] = [
   { id: 'voice', label: 'Teacher Voice & FAQ', shortLabel: 'Voice', icon: MessageSquare, group: 'team' },
   { id: 'tools', label: 'Lesson Plans & Tools', shortLabel: 'Tools', icon: ClipboardList, group: 'team' },
   { id: 'lesson-obs-hub', label: 'Planning & Observation', shortLabel: 'Plan & Obs', icon: FileCheck2, group: 'team' },
+  { id: 'my-folder', label: 'My folder', shortLabel: 'My folder', icon: Folder, group: 'team', teacherOnly: true },
   { id: 'good-practice', label: 'Good Practice', shortLabel: 'Practice', icon: BookOpen, group: 'team' },
   { id: 'admin', label: 'Admin Dashboard', shortLabel: 'Admin', icon: Shield, group: 'admin' },
 ];
@@ -68,7 +71,9 @@ export function AppShell({ activeTab, onSelectTab, children }: AppShellProps) {
     role,
     isAdmin,
     isFounder,
+    isTeacher,
     isViewer,
+    unseenFolderFeedbackCount,
     darkMode,
     toggleDarkMode,
     pendingEmailDraft,
@@ -76,7 +81,11 @@ export function AppShell({ activeTab, onSelectTab, children }: AppShellProps) {
   } = useHub();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const visibleItems = ALL_NAV_ITEMS.filter((item) => item.group !== 'admin' || isAdmin);
+  const visibleItems = ALL_NAV_ITEMS.filter((item) => {
+    if (item.group === 'admin' && !isAdmin) return false;
+    if (item.teacherOnly && !isTeacher) return false;
+    return true;
+  });
   const displayName =
     myProfile?.displayName ||
     user?.displayName ||
@@ -142,7 +151,17 @@ export function AppShell({ activeTab, onSelectTab, children }: AppShellProps) {
                       }`}
                     >
                       <Icon className="w-4 h-4 shrink-0" />
-                      <span className="truncate">{item.label}</span>
+                      <span className="truncate flex-1">{item.label}</span>
+                      {item.id === 'my-folder' && unseenFolderFeedbackCount > 0 && (
+                        <span
+                          aria-label="New feedback received"
+                          title="New feedback received"
+                          className="relative flex h-2.5 w-2.5 shrink-0"
+                        >
+                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#E27396] opacity-75" />
+                          <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#D6336C]" />
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -324,13 +343,20 @@ export function AppShell({ activeTab, onSelectTab, children }: AppShellProps) {
         <button
           type="button"
           onClick={() => setMobileMenuOpen(true)}
-          className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl transition-colors ${
+          className={`relative min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl transition-colors ${
             mobileMenuOpen || !MOBILE_PRIMARY_TABS.includes(activeTab)
               ? 'text-[#3B1050] dark:text-[#E2B8D0] font-bold'
               : 'text-[#6A5A78] dark:text-[#9D8AAD]'
           }`}
         >
-          <Menu className="w-5 h-5" />
+          <span className="relative">
+            <Menu className="w-5 h-5" />
+            {unseenFolderFeedbackCount > 0 && (
+              <span className="absolute -top-0.5 -right-1 flex h-2.5 w-2.5">
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#D6336C]" />
+              </span>
+            )}
+          </span>
           <span className="text-[10px] leading-none">More</span>
         </button>
       </nav>
@@ -376,7 +402,13 @@ export function AppShell({ activeTab, onSelectTab, children }: AppShellProps) {
                     }`}
                   >
                     <Icon className="w-4 h-4 shrink-0" />
-                    <span className="truncate">{item.label}</span>
+                    <span className="truncate flex-1">{item.label}</span>
+                    {item.id === 'my-folder' && unseenFolderFeedbackCount > 0 && (
+                      <span
+                        aria-label="New feedback received"
+                        className="inline-flex rounded-full h-2.5 w-2.5 bg-[#D6336C] shrink-0"
+                      />
+                    )}
                   </button>
                 );
               })}

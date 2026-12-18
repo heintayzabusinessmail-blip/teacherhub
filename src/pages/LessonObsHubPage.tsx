@@ -16,13 +16,11 @@ import {
   ListChecks,
   MessageSquare,
   PenTool,
-  Plus,
   RotateCcw,
   Save,
   Send,
   Sparkles,
   Target,
-  Trash2,
   Users,
   Video,
 } from 'lucide-react';
@@ -34,7 +32,8 @@ import { BUILTIN_PLANNING_LINK_IDS } from '../content/siteLinksDefaults';
 import { toSafeHttpsUrl } from '../utils/helpers';
 import { SiteLinkEditorModal } from '../components/SiteLinkEditorModal';
 import { PageAttachedLinks } from '../components/PageAttachedLinks';
-import type { SiteLinkDoc } from '../types';
+import { SendLessonPlanSection } from '../components/SendLessonPlanSection';
+import type { NavTab, SiteLinkDoc } from '../types';
 
 interface StickyNavItem {
   id: string;
@@ -108,28 +107,6 @@ const FRAMEWORK_CARDS: FrameworkCardData[] = [
   },
 ];
 
-const LESSON_PLAN_META_FIELDS = [
-  'Teacher',
-  'Level and lesson',
-  'Date',
-  'Main aim',
-  'Smaller aims',
-  'Target language',
-  'Anticipated problems and solutions',
-  'Homework',
-] as const;
-
-type MetaFieldKey = (typeof LESSON_PLAN_META_FIELDS)[number];
-
-interface StageRow {
-  id: string;
-  stage: string;
-  aim: string;
-  interaction: string;
-  minutes: string;
-  procedure: string;
-}
-
 const OBSERVE_FLOW_STEPS: Array<{
   step: number;
   label: string;
@@ -193,6 +170,7 @@ interface SampleFileCardDef {
   icon: React.ComponentType<{ className?: string }>;
 }
 
+const PLAN_TEMPLATE_LINK_ID = 'plan-template';
 const EMPOWER_LINK_ID = 'plan-empower-lesson-plans';
 
 const SAMPLE_FILE_CARDS: SampleFileCardDef[] = [
@@ -286,30 +264,6 @@ const ON_THE_DAY_CHECKLIST: string[] = [
   'notes for delayed feedback ready',
 ];
 
-function createEmptyMeta(): Record<MetaFieldKey, string> {
-  return {
-    Teacher: '',
-    'Level and lesson': '',
-    Date: '',
-    'Main aim': '',
-    'Smaller aims': '',
-    'Target language': '',
-    'Anticipated problems and solutions': '',
-    Homework: '',
-  };
-}
-
-function createEmptyStages(count = 6): StageRow[] {
-  return Array.from({ length: count }, (_, idx) => ({
-    id: `stage_${idx + 1}`,
-    stage: '',
-    aim: '',
-    interaction: '',
-    minutes: '',
-    procedure: '',
-  }));
-}
-
 function SectionLogoTopLeft() {
   return (
     <div className="mb-5 flex items-center">
@@ -325,39 +279,14 @@ function SectionLogoTopLeft() {
   );
 }
 
-export function LessonObsHubPage() {
-  const { user, isAdmin, myProfile, lessonObsHub, siteLinks } = useHub();
+interface LessonObsHubPageProps {
+  onNavigate?: (tab: NavTab) => void;
+}
+
+export function LessonObsHubPage({ onNavigate }: LessonObsHubPageProps) {
+  const { user, role, isAdmin, myProfile, lessonObsHub, siteLinks } = useHub();
 
   const storagePrefix = `yao_lesson_obs_hub_${user?.uid || 'guest'}_v1`;
-
-  // Admin-only editable Lesson Plan template state (founder, teacher, viewer see clean read-only table)
-  const [metaTable, setMetaTable] = useState<Record<MetaFieldKey, string>>(() => {
-    try {
-      const raw = window.localStorage.getItem(`${storagePrefix}_meta`);
-      if (raw) {
-        return {
-          ...createEmptyMeta(),
-          ...(JSON.parse(raw) as Partial<Record<MetaFieldKey, string>>),
-        };
-      }
-    } catch {
-      // ignore storage read errors
-    }
-    return createEmptyMeta();
-  });
-
-  const [stageRows, setStageRows] = useState<StageRow[]>(() => {
-    try {
-      const raw = window.localStorage.getItem(`${storagePrefix}_stages`);
-      if (raw) {
-        const parsed = JSON.parse(raw) as StageRow[];
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch {
-      // ignore storage read errors
-    }
-    return createEmptyStages(6);
-  });
 
   // Admin-only editable Sample Observation table (non-admins see read-only plain text)
   const [sampleObs, setSampleObs] = useState<SampleObsState>(DEFAULT_SAMPLE_OBS);
@@ -392,24 +321,6 @@ export function LessonObsHubPage() {
       setLastUpdatedDate(lessonObsHub.lastUpdatedDate);
     }
   }, [lessonObsHub?.lastUpdatedDate]);
-
-  useEffect(() => {
-    if (!isAdmin) return;
-    try {
-      window.localStorage.setItem(`${storagePrefix}_meta`, JSON.stringify(metaTable));
-    } catch {
-      // ignore
-    }
-  }, [storagePrefix, metaTable, isAdmin]);
-
-  useEffect(() => {
-    if (!isAdmin) return;
-    try {
-      window.localStorage.setItem(`${storagePrefix}_stages`, JSON.stringify(stageRows));
-    } catch {
-      // ignore
-    }
-  }, [storagePrefix, stageRows, isAdmin]);
 
   useEffect(() => {
     try {
@@ -452,42 +363,19 @@ export function LessonObsHubPage() {
     }
   };
 
-  const handleStageChange = (rowId: string, field: keyof Omit<StageRow, 'id'>, value: string) => {
-    if (!isAdmin) return;
-    setStageRows((prev) =>
-      prev.map((row) => (row.id === rowId ? { ...row, [field]: value } : row))
-    );
-  };
-
-  const handleAddStageRow = () => {
-    if (!isAdmin) return;
-    setStageRows((prev) => [
-      ...prev,
-      {
-        id: `stage_${Date.now()}_${prev.length + 1}`,
-        stage: '',
-        aim: '',
-        interaction: '',
-        minutes: '',
-        procedure: '',
-      },
-    ]);
-  };
-
-  const handleRemoveStageRow = (rowId: string) => {
-    if (!isAdmin) return;
-    setStageRows((prev) => (prev.length > 1 ? prev.filter((r) => r.id !== rowId) : prev));
-  };
-
-  const handleClearLessonTemplate = () => {
-    if (!isAdmin) return;
-    setMetaTable(createEmptyMeta());
-    setStageRows(createEmptyStages(6));
-  };
-
   const toggleChecklistItem = (key: string) => {
     setCheckedItems((prev) => ({ ...prev, [key]: !prev[key] }));
   };
+
+  const planTemplateLinkDoc: SiteLinkDoc = siteLinksById.get(PLAN_TEMPLATE_LINK_ID) || {
+    id: PLAN_TEMPLATE_LINK_ID,
+    label: 'Get the template (make your copy)',
+    url: '',
+    page: 'Planning & Observation',
+    description: 'Make your own copy, fill it in, then send it to Tr Hein.',
+    updatedBy: '',
+  };
+  const planTemplateSafeUrl = toSafeHttpsUrl(planTemplateLinkDoc.url);
 
   const empowerLinkDoc: SiteLinkDoc = siteLinksById.get(EMPOWER_LINK_ID) || {
     id: EMPOWER_LINK_ID,
@@ -498,8 +386,6 @@ export function LessonObsHubPage() {
     updatedBy: '',
   };
   const empowerSafeUrl = toSafeHttpsUrl(empowerLinkDoc.url);
-
-  const staticEmptyStages = createEmptyStages(6);
 
   return (
     <div className="space-y-8 text-[#1F1A24] dark:text-[#F5EEF9] text-[18px] leading-[1.6]">
@@ -520,6 +406,15 @@ export function LessonObsHubPage() {
                 {item.label}
               </button>
             ))}
+            {role === 'teacher' && (
+              <button
+                type="button"
+                onClick={() => scrollToSection('Send a lesson plan')}
+                className="min-h-[42px] px-3.5 py-2 rounded-xl text-[15px] sm:text-[16px] font-bold bg-[#350948] text-white hover:bg-[#4B1266] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                Send a plan
+              </button>
+            )}
           </div>
         </div>
       </nav>
@@ -642,190 +537,63 @@ export function LessonObsHubPage() {
           })}
         </div>
 
-        {/* Lesson Plan Template — Table 1 (Metadata) */}
-        <div className="space-y-4 pt-2">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3 className="text-[22px] font-bold text-[#350948] dark:text-[#F5EEF9] flex items-center gap-2">
-              <Layers className="w-5 h-5 text-[#9E5874]" />
+        {/* Lesson Plan Template Card */}
+        <div className="rounded-2xl bg-[#F3EDF6] dark:bg-[#221630] border border-[#E3D5EB] dark:border-[#352445] p-5 sm:p-6 space-y-4">
+          <div className="space-y-1">
+            <h3 className="text-[21px] font-bold text-[#350948] dark:text-[#F5EEF9] flex items-center gap-2">
+              <Layers className="w-5 h-5 text-[#9E5874] shrink-0" />
               Lesson plan template
             </h3>
+            <p className="text-[17px] text-[#1F1A24] dark:text-[#E8DCF0]">
+              Make your own copy, fill it in, then send it to Tr Hein.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            {planTemplateSafeUrl ? (
+              <a
+                href={planTemplateSafeUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-[46px] inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#350948] hover:bg-[#4B1266] text-white text-[16px] font-bold transition-colors"
+              >
+                <FileText className="w-4 h-4 shrink-0" />
+                {planTemplateLinkDoc.label || 'Get the template (make your copy)'}
+                <ExternalLink className="w-4 h-4 shrink-0" />
+              </a>
+            ) : (
+              <button
+                type="button"
+                disabled
+                title="Get the template (make your copy)"
+                className="min-h-[46px] inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#E9E0EF] dark:bg-[#2A1D38] text-[#6E5C7D] dark:text-[#9D8AAD] text-[16px] font-semibold cursor-not-allowed opacity-85"
+              >
+                <FileText className="w-4 h-4 shrink-0" />
+                Coming soon
+              </button>
+            )}
+
+            {role === 'teacher' && (
+              <button
+                type="button"
+                onClick={() => scrollToSection('Send a lesson plan')}
+                className="min-h-[46px] inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#9E5874] hover:bg-[#84455F] text-white text-[16px] font-bold transition-colors cursor-pointer"
+              >
+                <Send className="w-4 h-4 shrink-0" />
+                Send my plan to Tr Hein
+              </button>
+            )}
+
             {isAdmin && (
               <button
                 type="button"
-                onClick={handleClearLessonTemplate}
-                className="min-h-[42px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-[#D8C5E4] dark:border-[#4A3361] bg-[#F3EDF6] dark:bg-[#221630] text-[15px] font-semibold text-[#350948] dark:text-[#F5EEF9] hover:bg-[#E7DCEF] dark:hover:bg-[#312046] transition-colors cursor-pointer"
+                onClick={() => setEditingLink(planTemplateLinkDoc)}
+                className="min-h-[44px] inline-flex items-center justify-center px-3.5 py-2 rounded-xl bg-white dark:bg-[#170F20] border border-[#9E5874] text-[#350948] dark:text-[#F5EEF9] text-[14px] font-semibold hover:bg-[#FAF7FC] dark:hover:bg-[#2A1C3A] cursor-pointer"
               >
-                <RotateCcw className="w-4 h-4" />
-                Clear table
+                Edit link
               </button>
             )}
           </div>
-
-          <div className="overflow-x-auto rounded-2xl border border-[#D8C5E4] dark:border-[#352445]">
-            <table className="w-full border-collapse text-left bg-white dark:bg-[#170F20]">
-              <tbody className="divide-y divide-[#E3D5EB] dark:divide-[#352445]">
-                {LESSON_PLAN_META_FIELDS.map((field) => {
-                  const isLong =
-                    field === 'Main aim' ||
-                    field === 'Smaller aims' ||
-                    field === 'Target language' ||
-                    field === 'Anticipated problems and solutions' ||
-                    field === 'Homework';
-                  return (
-                    <tr key={field}>
-                      <th
-                        scope="row"
-                        className="w-56 sm:w-72 align-top px-4 py-3.5 bg-[#F3EDF6] dark:bg-[#221630] text-[17px] font-bold text-[#350948] dark:text-[#F5EEF9] border-r border-[#E3D5EB] dark:border-[#352445]"
-                      >
-                        {field}
-                      </th>
-                      <td className="p-2 sm:p-2.5 align-top">
-                        {isAdmin ? (
-                          isLong ? (
-                            <textarea
-                              rows={2}
-                              aria-label={field}
-                              value={metaTable[field]}
-                              onChange={(e) =>
-                                setMetaTable((prev) => ({ ...prev, [field]: e.target.value }))
-                              }
-                              className="w-full min-h-[56px] px-3 py-2 rounded-lg bg-white dark:bg-[#170F20] text-[17px] text-[#1F1A24] dark:text-[#F5EEF9] border border-transparent focus:border-[#9E5874] focus:outline-none resize-y"
-                            />
-                          ) : (
-                            <input
-                              type="text"
-                              aria-label={field}
-                              value={metaTable[field]}
-                              onChange={(e) =>
-                                setMetaTable((prev) => ({ ...prev, [field]: e.target.value }))
-                              }
-                              className="w-full min-h-[44px] px-3 py-2 rounded-lg bg-white dark:bg-[#170F20] text-[17px] text-[#1F1A24] dark:text-[#F5EEF9] border border-transparent focus:border-[#9E5874] focus:outline-none"
-                            />
-                          )
-                        ) : (
-                          <div className={isLong ? 'min-h-[52px] px-3 py-2' : 'min-h-[40px] px-3 py-2'} />
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Lesson Plan Template — Table 2 (Stages) */}
-          <div className="overflow-x-auto rounded-2xl border border-[#D8C5E4] dark:border-[#352445]">
-            <table className="w-full min-w-[720px] border-collapse text-left bg-white dark:bg-[#170F20]">
-              <thead>
-                <tr className="bg-[#350948] text-white">
-                  <th className="px-4 py-3.5 text-[17px] font-bold w-40">Stage</th>
-                  <th className="px-4 py-3.5 text-[17px] font-bold w-48">Aim</th>
-                  <th className="px-4 py-3.5 text-[17px] font-bold w-36">Interaction</th>
-                  <th className="px-4 py-3.5 text-[17px] font-bold w-28">Minutes</th>
-                  <th className="px-4 py-3.5 text-[17px] font-bold">Procedure</th>
-                  {isAdmin && <th className="px-2 py-3.5 w-12" aria-label="Remove row" />}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E3D5EB] dark:divide-[#352445]">
-                {(isAdmin ? stageRows : staticEmptyStages).map((row, idx) => (
-                  <tr key={row.id} className="align-top">
-                    <td className="p-2 border-r border-[#E3D5EB] dark:border-[#352445]">
-                      {isAdmin ? (
-                        <input
-                          type="text"
-                          aria-label={`Stage row ${idx + 1}`}
-                          value={row.stage}
-                          onChange={(e) => handleStageChange(row.id, 'stage', e.target.value)}
-                          className="w-full min-h-[44px] px-2.5 py-2 rounded-lg bg-white dark:bg-[#170F20] text-[17px] text-[#1F1A24] dark:text-[#F5EEF9] border border-transparent focus:border-[#9E5874] focus:outline-none"
-                        />
-                      ) : (
-                        <div className="min-h-[42px]" />
-                      )}
-                    </td>
-                    <td className="p-2 border-r border-[#E3D5EB] dark:border-[#352445]">
-                      {isAdmin ? (
-                        <textarea
-                          rows={2}
-                          aria-label={`Aim row ${idx + 1}`}
-                          value={row.aim}
-                          onChange={(e) => handleStageChange(row.id, 'aim', e.target.value)}
-                          className="w-full min-h-[44px] px-2.5 py-2 rounded-lg bg-white dark:bg-[#170F20] text-[17px] text-[#1F1A24] dark:text-[#F5EEF9] border border-transparent focus:border-[#9E5874] focus:outline-none resize-y"
-                        />
-                      ) : (
-                        <div className="min-h-[42px]" />
-                      )}
-                    </td>
-                    <td className="p-2 border-r border-[#E3D5EB] dark:border-[#352445]">
-                      {isAdmin ? (
-                        <input
-                          type="text"
-                          aria-label={`Interaction row ${idx + 1}`}
-                          value={row.interaction}
-                          onChange={(e) => handleStageChange(row.id, 'interaction', e.target.value)}
-                          className="w-full min-h-[44px] px-2.5 py-2 rounded-lg bg-white dark:bg-[#170F20] text-[17px] text-[#1F1A24] dark:text-[#F5EEF9] border border-transparent focus:border-[#9E5874] focus:outline-none"
-                        />
-                      ) : (
-                        <div className="min-h-[42px]" />
-                      )}
-                    </td>
-                    <td className="p-2 border-r border-[#E3D5EB] dark:border-[#352445]">
-                      {isAdmin ? (
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          aria-label={`Minutes row ${idx + 1}`}
-                          value={row.minutes}
-                          onChange={(e) => handleStageChange(row.id, 'minutes', e.target.value)}
-                          className="w-full min-h-[44px] px-2.5 py-2 rounded-lg bg-white dark:bg-[#170F20] text-[17px] text-[#1F1A24] dark:text-[#F5EEF9] tabular-nums border border-transparent focus:border-[#9E5874] focus:outline-none"
-                        />
-                      ) : (
-                        <div className="min-h-[42px]" />
-                      )}
-                    </td>
-                    <td className="p-2 border-r border-[#E3D5EB] dark:border-[#352445]">
-                      {isAdmin ? (
-                        <textarea
-                          rows={2}
-                          aria-label={`Procedure row ${idx + 1}`}
-                          value={row.procedure}
-                          onChange={(e) => handleStageChange(row.id, 'procedure', e.target.value)}
-                          className="w-full min-h-[44px] px-2.5 py-2 rounded-lg bg-white dark:bg-[#170F20] text-[17px] text-[#1F1A24] dark:text-[#F5EEF9] border border-transparent focus:border-[#9E5874] focus:outline-none resize-y"
-                        />
-                      ) : (
-                        <div className="min-h-[42px]" />
-                      )}
-                    </td>
-                    {isAdmin && (
-                      <td className="p-2 text-center align-middle">
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveStageRow(row.id)}
-                          disabled={stageRows.length <= 1}
-                          aria-label={`Delete row ${idx + 1}`}
-                          className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg text-[#9E5874] hover:bg-[#F3EDF6] dark:hover:bg-[#2A1C3A] disabled:opacity-30 cursor-pointer"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          {isAdmin && (
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <button
-                type="button"
-                onClick={handleAddStageRow}
-                className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#F3EDF6] hover:bg-[#E7DCEF] dark:bg-[#221630] dark:hover:bg-[#312046] border border-[#D8C5E4] dark:border-[#4A3361] text-[16px] font-semibold text-[#350948] dark:text-[#F5EEF9] transition-colors cursor-pointer"
-              >
-                <Plus className="w-4 h-4" />
-                Add row
-              </button>
-            </div>
-          )}
         </div>
 
         {/* Empower Lesson Plans Link (reads from Firestore siteLinks) */}
@@ -878,6 +646,9 @@ export function LessonObsHubPage() {
           </div>
         </div>
       </section>
+
+      {/* SEND A LESSON PLAN (Teachers see the form; Viewers see "Only teachers can send plans"; Admin & Founder do not see it) */}
+      <SendLessonPlanSection onNavigate={onNavigate} />
 
       {/* SECTION 3: OBSERVE */}
       <section

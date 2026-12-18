@@ -14,6 +14,7 @@ export type NavTab =
   | 'voice'
   | 'tools'
   | 'lesson-obs-hub'
+  | 'my-folder'
   | 'good-practice'
   | 'admin';
 
@@ -434,5 +435,46 @@ export interface SiteLinkDoc {
   page: string;
   description: string;
   updatedBy: string;
+  updatedAt?: Timestamp | null;
+}
+
+export type TeacherPlanLevel = 'A1' | 'A2' | 'B1' | 'B1+' | 'B2' | 'C1';
+
+export type TeacherPlanFramework = 'PPP' | 'TBL speaking' | 'TBL writing' | 'Other';
+
+export type TeacherPlanStatus = 'submitted' | 'feedback_sent';
+
+export interface TeacherFolderDoc {
+  uid: string;
+  name: string;
+  levelsTaught: string[];
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
+}
+
+export interface TeacherFolderPlanDoc {
+  id: string;
+  teacherUid: string;
+  teacherName: string;
+  level: TeacherPlanLevel;
+  lesson: string;
+  classDate: string;
+  framework: TeacherPlanFramework;
+  mainAim: string;
+  smallerAims: string;
+  targetLanguage: string;
+  stages: string;
+  anticipatedProblems: string;
+  homework: string;
+  question: string;
+  fileUrl: string;
+  fileName: string;
+  status: TeacherPlanStatus;
+  feedback: string;
+  feedbackBy: string;
+  feedbackAt?: Timestamp | null;
+  teacherReply: string;
+  repliedAt?: Timestamp | null;
+  createdAt?: Timestamp | null;
   updatedAt?: Timestamp | null;
 }
