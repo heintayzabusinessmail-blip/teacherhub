@@ -717,8 +717,8 @@ service cloud.firestore {
           'teacherUid', 'teacherName', 'level', 'lesson', 'classDate', 'framework',
           'mainAim', 'smallerAims', 'targetLanguage', 'stages', 'anticipatedProblems',
           'homework', 'question', 'fileUrl', 'fileName', 'status',
-          'feedback', 'feedbackBy', 'feedbackAt', 'teacherReply', 'repliedAt',
-          'createdAt', 'updatedAt'
+          'feedback', 'feedbackLink', 'feedbackLinkLabel', 'feedbackBy', 'feedbackAt',
+          'teacherReply', 'repliedAt', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.teacherUid)
         && isValidString(data.teacherName, 1, 120)
@@ -737,6 +737,8 @@ service cloud.firestore {
         && isValidString(data.fileName, 0, 200)
         && data.status in ['submitted', 'feedback_sent']
         && isValidString(data.feedback, 0, 4000)
+        && (!('feedbackLink' in data) || isValidHttpsUrlOrEmpty(data.feedbackLink, 800))
+        && (!('feedbackLinkLabel' in data) || isValidString(data.feedbackLinkLabel, 0, 180))
         && isValidString(data.feedbackBy, 0, 120)
         && (data.feedbackAt == null || data.feedbackAt is timestamp)
         && isValidString(data.teacherReply, 0, 2000)
@@ -1455,6 +1457,8 @@ service cloud.firestore {
               && teacherUid == request.auth.uid
               && incoming().status == 'submitted'
               && incoming().feedback == ''
+              && (!('feedbackLink' in incoming()) || incoming().feedbackLink == '')
+              && (!('feedbackLinkLabel' in incoming()) || incoming().feedbackLinkLabel == '')
               && incoming().feedbackBy == ''
               && incoming().feedbackAt == null
               && incoming().teacherReply == ''

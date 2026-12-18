@@ -778,6 +778,8 @@
         "fileName": { "type": "string", "maxLength": 200 },
         "status": { "type": "string", "enum": ["submitted", "feedback_sent"] },
         "feedback": { "type": "string", "maxLength": 4000 },
+        "feedbackLink": { "type": "string", "maxLength": 800, "pattern": "^(|https://.+)$" },
+        "feedbackLinkLabel": { "type": "string", "maxLength": 180 },
         "feedbackBy": { "type": "string", "maxLength": 120 },
         "feedbackAt": { "type": "string", "format": "date-time" },
         "teacherReply": { "type": "string", "maxLength": 2000 },

@@ -195,25 +195,25 @@ export function downloadRoadmapPdf(
   syllabusEntries: SyllabusEntry[]
 ) {
   const pdf = new YaoPdfBuilder(
-    'YAO English — 6-Month Roadmap & Curriculum Map',
-    'Month 1 Week-by-Week Plan, Draft Months 2–6 Outline, and Live Class Tracker'
+    'YAO English — 6-Month Roadmap (December–May) & Curriculum Map',
+    'Month 1 (December) Week-by-Week Plan, Draft Months 2–6 (January–May) Outline, and Live Class Tracker'
   );
 
-  pdf.sectionHeading('1. Month 1: Week-by-Week Plan (Full Detail)');
+  pdf.sectionHeading('1. Month 1 (December): Week-by-Week Plan (Full Detail)');
   ROADMAP_MONTH_1_WEEKS.forEach((w) => {
     pdf.subHeading(`${w.week} — ${w.title}`);
     pdf.paragraph(w.summary);
     w.deliverables.forEach((d) => pdf.bullet(d));
   });
 
-  pdf.sectionHeading('2. Months 2 to 6 Outline (Draft: Adjusted After Month 1 Review)');
+  pdf.sectionHeading('2. Months 2 to 6 (January–May) Outline (Draft: Adjusted After Month 1 Review)');
   ROADMAP_FUTURE_MONTHS.forEach((m) => {
     pdf.subHeading(`${m.title}${m.isReview && m.reviewLabel ? ` — ${m.reviewLabel}` : ''}`);
     m.points.forEach((pt) => pdf.bullet(pt));
   });
 
   if (curriculumMaps.length > 0) {
-    pdf.sectionHeading('3. Month 1 Curriculum Map by Level');
+    pdf.sectionHeading('3. Month 1 (December) Curriculum Map by Level');
     curriculumMaps.forEach((m) => {
       pdf.subHeading(`${m.levelName} — ${m.coursebook || 'Coursebook TBC'}`);
       if (m.units) pdf.bullet(m.units, 'Units');

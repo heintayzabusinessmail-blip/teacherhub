@@ -520,6 +520,8 @@ export function SendLessonPlanSection({ onNavigate }: SendLessonPlanSectionProps
         fileName: values.fileName.trim().slice(0, 200),
         status: 'submitted',
         feedback: '',
+        feedbackLink: '',
+        feedbackLinkLabel: '',
         feedbackBy: '',
         feedbackAt: null,
         teacherReply: '',
@@ -559,7 +561,7 @@ export function SendLessonPlanSection({ onNavigate }: SendLessonPlanSectionProps
 
       setValues(createEmptyLessonPlanForm(values.level));
       setSuccessMsg(
-        'Your lesson plan has been sent! You can view, edit, or delete it in My folder while it is waiting for feedback.'
+        'Your lesson plan has been sent! You can view, edit, or delete it in My lesson plan folder while it is waiting for feedback.'
       );
     } catch (err) {
       setErrorMsg('Could not send your lesson plan right now. Please try again.');
@@ -613,7 +615,7 @@ export function SendLessonPlanSection({ onNavigate }: SendLessonPlanSectionProps
               className="min-h-[42px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#350948] hover:bg-[#4B1266] text-white text-[14px] font-bold whitespace-nowrap shrink-0 cursor-pointer"
             >
               <FolderOpen className="w-4 h-4" />
-              Open My folder
+              Open My lesson plan folder
             </button>
           )}
         </div>

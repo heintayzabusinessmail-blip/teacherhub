@@ -8,6 +8,7 @@ import {
   ExternalLink,
   FileText,
   FolderOpen,
+  Link2,
   Lock,
   MessageSquare,
   Pencil,
@@ -98,7 +99,7 @@ export function MyFolderPage({ onNavigate }: MyFolderPageProps) {
           Teachers Only
         </h1>
         <p className="text-sm text-[#5A4A66] dark:text-[#BBAAC9]">
-          Only teachers can send plans and open My folder.
+          Only teachers can send plans and open My lesson plan folder.
         </p>
       </div>
     );
@@ -257,7 +258,7 @@ export function MyFolderPage({ onNavigate }: MyFolderPageProps) {
             className="min-h-[42px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white dark:bg-[#1F1629] border border-[#E5D9EC] dark:border-[#332442] text-sm font-semibold text-[#3B1050] dark:text-[#E8D5F5] hover:bg-[#F4EEF7] dark:hover:bg-[#2A1D38] cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
-            Back to My folder
+            Back to My lesson plan folder
           </button>
 
           <span
@@ -535,11 +536,48 @@ export function MyFolderPage({ onNavigate }: MyFolderPageProps) {
                   From {selectedPlan.feedbackBy}
                 </p>
               )}
-              <div className="p-4 sm:p-5 rounded-xl bg-[#F3EDF6] dark:bg-[#221630] border border-[#E3D5EB] dark:border-[#352445]">
-                <p className="text-[16px] leading-relaxed whitespace-pre-wrap text-[#1F1A24] dark:text-[#F5EEF9]">
-                  {selectedPlan.feedback || 'Feedback marked as sent.'}
-                </p>
-              </div>
+              {selectedPlan.feedback && (
+                <div className="p-4 sm:p-5 rounded-xl bg-[#F3EDF6] dark:bg-[#221630] border border-[#E3D5EB] dark:border-[#352445]">
+                  <p className="text-[16px] leading-relaxed whitespace-pre-wrap text-[#1F1A24] dark:text-[#F5EEF9]">
+                    {selectedPlan.feedback}
+                  </p>
+                </div>
+              )}
+
+              {toSafeHttpsUrl(selectedPlan.feedbackLink) && (
+                <div className="rounded-xl bg-[#F3EDF6] dark:bg-[#221630] border border-[#E3D5EB] dark:border-[#352445] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-white dark:bg-[#170F20] border border-[#E3D5EB] dark:border-[#352445] text-[#9E5874] flex items-center justify-center shrink-0">
+                      <Link2 className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-[#5A4A66] dark:text-[#BBAAC9]">
+                        Coordinator feedback link
+                      </p>
+                      <p className="text-sm font-bold text-[#350948] dark:text-[#F5EEF9] truncate">
+                        {selectedPlan.feedbackLinkLabel || toSafeHttpsUrl(selectedPlan.feedbackLink)}
+                      </p>
+                    </div>
+                  </div>
+                  <a
+                    href={toSafeHttpsUrl(selectedPlan.feedbackLink) || '#'}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[#350948] hover:bg-[#4B1266] text-white text-sm font-bold shrink-0"
+                  >
+                    Open feedback link
+                    <ExternalLink className="w-4 h-4" />
+                  </a>
+                </div>
+              )}
+
+              {!selectedPlan.feedback && !toSafeHttpsUrl(selectedPlan.feedbackLink) && (
+                <div className="p-4 sm:p-5 rounded-xl bg-[#F3EDF6] dark:bg-[#221630] border border-[#E3D5EB] dark:border-[#352445]">
+                  <p className="text-[16px] leading-relaxed text-[#1F1A24] dark:text-[#F5EEF9]">
+                    Feedback marked as sent.
+                  </p>
+                </div>
+              )}
             </div>
 
             {/* Teacher My Reply Box */}
@@ -607,7 +645,7 @@ export function MyFolderPage({ onNavigate }: MyFolderPageProps) {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="My folder"
+        title="My lesson plan folder"
         inShort="Your private lesson plans, attached file links, and coordinator feedback — newest first."
         action={
           <button
@@ -726,6 +764,12 @@ export function MyFolderPage({ onNavigate }: MyFolderPageProps) {
                     <span className="inline-flex items-center gap-1 text-[#350948] dark:text-[#E2B8D0] font-medium">
                       <FileText className="w-3.5 h-3.5" />
                       {plan.fileName || 'File attached'}
+                    </span>
+                  )}
+                  {toSafeHttpsUrl(plan.feedbackLink) && (
+                    <span className="inline-flex items-center gap-1 text-[#9E5874] dark:text-[#E2A5BE] font-semibold">
+                      <Link2 className="w-3.5 h-3.5" />
+                      {plan.feedbackLinkLabel || 'Feedback link'}
                     </span>
                   )}
                   {plan.teacherReply && (

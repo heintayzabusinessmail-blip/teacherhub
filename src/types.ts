@@ -470,6 +470,8 @@ export interface TeacherFolderPlanDoc {
   fileName: string;
   status: TeacherPlanStatus;
   feedback: string;
+  feedbackLink?: string;
+  feedbackLinkLabel?: string;
   feedbackBy: string;
   feedbackAt?: Timestamp | null;
   teacherReply: string;

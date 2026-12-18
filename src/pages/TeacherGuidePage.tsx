@@ -186,8 +186,8 @@ const GUIDE_STEPS: GuideStep[] = [
         detail: 'Fill in the Send a lesson plan form with your level, lesson, aim, stages, and file link.',
       },
       {
-        heading: 'Check feedback in My folder',
-        detail: 'Your plans and Tr Hein’s supportive notes stay private in your My folder tab.',
+        heading: 'Check feedback in My lesson plan folder',
+        detail: 'Your plans and Tr Hein’s supportive notes stay private in your My lesson plan folder tab.',
       },
     ],
     proTip:

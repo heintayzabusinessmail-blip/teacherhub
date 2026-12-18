@@ -88,7 +88,7 @@ export function RoadmapPage() {
   const [editingEntry, setEditingEntry] = useState<SyllabusEntry | null>(null);
   const [trClassName, setTrClassName] = useState('');
   const [trLevelName, setTrLevelName] = useState('B1');
-  const [trWeekLabel, setTrWeekLabel] = useState('Month 1 · Week 3');
+  const [trWeekLabel, setTrWeekLabel] = useState('Month 1 (Dec) · Week 3');
   const [trPlannedUnit, setTrPlannedUnit] = useState('');
   const [trCompletedUnit, setTrCompletedUnit] = useState('');
   const [trStatus, setTrStatus] = useState<SyllabusStatus>('on_track');
@@ -239,7 +239,7 @@ export function RoadmapPage() {
     setEditingEntry(null);
     setTrClassName('');
     setTrLevelName(activeMap?.levelName || availableLevelNames[0] || 'B1');
-    setTrWeekLabel('Month 1 · Week 3');
+    setTrWeekLabel('Month 1 (Dec) · Week 3');
     setTrPlannedUnit('');
     setTrCompletedUnit('');
     setTrStatus('on_track');
@@ -355,12 +355,12 @@ export function RoadmapPage() {
   };
 
   const timelineMonths = [
-    { month: 1, short: 'Month 1', label: 'Foundation & Map', review: 'Review 1' },
-    { month: 2, short: 'Month 2', label: 'Better Lessons', review: '' },
-    { month: 3, short: 'Month 3', label: 'Materials & Pace', review: 'Review 2' },
-    { month: 4, short: 'Month 4', label: 'Learner Support', review: '' },
-    { month: 5, short: 'Month 5', label: 'Practise & Grow', review: '' },
-    { month: 6, short: 'Month 6', label: 'Results & Next Plan', review: 'Review 3' },
+    { month: 1, short: 'Month 1', fullMonth: 'December', label: 'Foundation & Map', review: 'Review 1' },
+    { month: 2, short: 'Month 2', fullMonth: 'January', label: 'Better Lessons', review: '' },
+    { month: 3, short: 'Month 3', fullMonth: 'February', label: 'Materials & Pace', review: 'Review 2' },
+    { month: 4, short: 'Month 4', fullMonth: 'March', label: 'Learner Support', review: '' },
+    { month: 5, short: 'Month 5', fullMonth: 'April', label: 'Practise & Grow', review: '' },
+    { month: 6, short: 'Month 6', fullMonth: 'May', label: 'Results & Next Plan', review: 'Review 3' },
   ];
 
   const selectedFuture = ROADMAP_FUTURE_MONTHS.find((m) => m.month === selectedMonth);
@@ -368,7 +368,7 @@ export function RoadmapPage() {
   return (
     <div className="space-y-8">
       <PageHeader
-        title="6-Month Roadmap & Month 1 Curriculum Map"
+        title="6-Month Roadmap (December–May) & Month 1 Curriculum Map"
         inShort={PAGE_SUMMARIES.roadmap}
         action={
           <button
@@ -386,10 +386,10 @@ export function RoadmapPage() {
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-bold text-[#1F122B] dark:text-[#F5EEF9]">
-            Road from Month 1 to Month 6
+            Road from Month 1 (December) to Month 6 (May)
           </h2>
           <p className="text-xs text-[#5A4A66] dark:text-[#BBAAC9]">
-            Review points marked at Months 1, 3, and 6
+            Review points marked at Month 1 (December), Month 3 (February), and Month 6 (May)
           </p>
         </div>
 
@@ -401,7 +401,7 @@ export function RoadmapPage() {
                 key={item.month}
                 type="button"
                 onClick={() => setSelectedMonth(item.month)}
-                className={`min-h-[76px] p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between ${
+                className={`min-h-[86px] p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between cursor-pointer ${
                   active
                     ? 'bg-[#3B1050] border-[#3B1050] text-white shadow-sm'
                     : 'bg-white dark:bg-[#1F1629] border-[#E5D9EC] dark:border-[#332442] text-[#1F122B] dark:text-[#F5EEF9] hover:border-[#A8567F]'
@@ -426,7 +426,16 @@ export function RoadmapPage() {
                     </span>
                   )}
                 </div>
-                <p className="text-sm font-bold leading-snug mt-1">{item.label}</p>
+                <div className="mt-1.5">
+                  <p
+                    className={`text-xs font-bold ${
+                      active ? 'text-white/90' : 'text-[#3B1050] dark:text-[#E8D5F5]'
+                    }`}
+                  >
+                    {item.fullMonth}
+                  </p>
+                  <p className="text-sm font-bold leading-snug mt-0.5">{item.label}</p>
+                </div>
               </button>
             );
           })}
@@ -438,14 +447,14 @@ export function RoadmapPage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#E5D9EC] dark:border-[#332442] pb-4">
               <div>
                 <p className="text-xs font-semibold text-[#A8567F] dark:text-[#D98EB3]">
-                  Month 1 · Open in full detail · Review Point 1 at Week 4
+                  Month 1 (December) · Open in full detail · Review Point 1 at Week 4
                 </p>
                 <h3 className="text-xl font-bold text-[#1F122B] dark:text-[#F5EEF9] mt-0.5">
                   Get to know the team, set up tools, map the curriculum
                 </h3>
               </div>
               <span className="text-xs font-medium text-[#5A4A66] dark:text-[#BBAAC9]">
-                Training in Month 1: twice a month, led by Tr Hein
+                Training in Month 1 (December): twice a month, led by Tr Hein
               </span>
             </div>
 
@@ -482,8 +491,8 @@ export function RoadmapPage() {
             </div>
 
             <p className="text-xs text-[#5A4A66] dark:text-[#BBAAC9] bg-[#F4EEF7] dark:bg-[#2A1D38] rounded-xl px-4 py-3">
-              <strong>Training rhythm:</strong> In Month 1, Tr Hein leads both training workshops.
-              From later months, teachers who want to share a great technique are warmly invited to
+              <strong>Training rhythm:</strong> In Month 1 (December), Tr Hein leads both training workshops.
+              From Month 2 (January) onwards, teachers who want to share a great technique are warmly invited to
               co-lead or lead sessions too.
             </p>
           </div>
@@ -530,11 +539,13 @@ export function RoadmapPage() {
               }`}
             >
               <div className="flex items-center justify-between gap-1 text-xs">
-                <span className="font-bold text-[#A8567F] dark:text-[#D98EB3]">Month {m.month}</span>
+                <span className="font-bold text-[#A8567F] dark:text-[#D98EB3]">
+                  Month {m.month} · {m.calendarMonth}
+                </span>
                 {m.isReview && <Flag className="w-3.5 h-3.5 text-[#3B1050] dark:text-[#E2B8D0]" />}
               </div>
               <p className="text-sm font-bold text-[#1F122B] dark:text-[#F5EEF9] leading-snug">
-                {m.title.replace(/^Month \d+:\s*/, '')}
+                {m.title.replace(/^Month \d+(?:\s*\([^)]+\))?:\s*/, '')}
               </p>
               <p className="text-[11px] text-[#7A6888] dark:text-[#9D8AAD]">{m.tag}</p>
             </button>
@@ -542,12 +553,12 @@ export function RoadmapPage() {
         </div>
       </section>
 
-      {/* Curriculum Work in Month 1 (Editable per level + Teacher Comments) */}
+      {/* Curriculum Work in Month 1 (December) (Editable per level + Teacher Comments) */}
       <section className="bg-white dark:bg-[#1F1629] rounded-2xl border border-[#E5D9EC] dark:border-[#332442] p-6 sm:p-8 shadow-sm space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="text-xl font-bold text-[#1F122B] dark:text-[#F5EEF9]">
-              Month 1 Curriculum Map by Level
+              Month 1 (December) Curriculum Map by Level
             </h2>
             <p className="text-sm text-[#5A4A66] dark:text-[#BBAAC9]">
               Record coursebooks, units, learning outcomes, weekly pacing, assessments, and gaps.
@@ -902,7 +913,7 @@ export function RoadmapPage() {
                   maxLength={60}
                   value={trWeekLabel}
                   onChange={(e) => setTrWeekLabel(e.target.value)}
-                  placeholder="e.g., Month 1 · Week 3"
+                  placeholder="e.g., Month 1 (Dec) · Week 3"
                   className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#E5D9EC] dark:border-[#332442] bg-white dark:bg-[#1F1629] text-sm"
                 />
               </div>

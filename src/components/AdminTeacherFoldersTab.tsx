@@ -1,11 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import {
+  AlertCircle,
   Calendar,
   CheckCircle2,
   Clock,
   ExternalLink,
   FileText,
   FolderOpen,
+  Link2,
   MessageSquare,
   Send,
 } from 'lucide-react';
@@ -21,6 +23,9 @@ export function AdminTeacherFoldersTab() {
   const [selectedTeacherUid, setSelectedTeacherUid] = useState<string>('all');
   const [selectedPlanKey, setSelectedPlanKey] = useState<string | null>(null);
   const [feedbackDraft, setFeedbackDraft] = useState('');
+  const [feedbackLinkDraft, setFeedbackLinkDraft] = useState('');
+  const [feedbackLinkLabelDraft, setFeedbackLinkLabelDraft] = useState('');
+  const [feedbackError, setFeedbackError] = useState('');
   const [saving, setSaving] = useState(false);
   const [savedToast, setSavedToast] = useState('');
 
@@ -41,14 +46,39 @@ export function AdminTeacherFoldersTab() {
   const openPlan = (plan: TeacherFolderPlanDoc) => {
     setSelectedPlanKey(`${plan.teacherUid}/${plan.id}`);
     setFeedbackDraft(plan.feedback || '');
+    setFeedbackLinkDraft(plan.feedbackLink || '');
+    setFeedbackLinkLabelDraft(plan.feedbackLinkLabel || '');
+    setFeedbackError('');
     setSavedToast('');
   };
 
   const handleSendFeedback = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedPlan || !feedbackDraft.trim()) return;
-    setSaving(true);
+    if (!selectedPlan) return;
+
+    const trimmedFeedback = feedbackDraft.trim();
+    const trimmedLink = feedbackLinkDraft.trim();
+    const trimmedLinkLabel = feedbackLinkLabelDraft.trim();
+
+    setFeedbackError('');
     setSavedToast('');
+
+    if (!trimmedFeedback && !trimmedLink) {
+      setFeedbackError('Please write feedback notes or attach an HTTPS feedback link.');
+      return;
+    }
+
+    let safeFeedbackLink = '';
+    if (trimmedLink) {
+      const validated = toSafeHttpsUrl(trimmedLink);
+      if (!validated) {
+        setFeedbackError('The feedback link must start with https:// (for example a shared Google Doc or Drive link).');
+        return;
+      }
+      safeFeedbackLink = validated;
+    }
+
+    setSaving(true);
     try {
       const reviewerName = (
         myProfile?.displayName ||
@@ -59,14 +89,17 @@ export function AdminTeacherFoldersTab() {
         doc(db, 'teacherFolders', selectedPlan.teacherUid, 'plans', selectedPlan.id),
         {
           status: 'feedback_sent',
-          feedback: feedbackDraft.trim().slice(0, 4000),
+          feedback: trimmedFeedback.slice(0, 4000),
+          feedbackLink: safeFeedbackLink.slice(0, 800),
+          feedbackLinkLabel: trimmedLinkLabel.slice(0, 180),
           feedbackBy: reviewerName,
           feedbackAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         }
       );
-      setSavedToast('Feedback sent. The teacher will now see "Feedback received" and a notification dot on My folder.');
+      setSavedToast('Feedback sent. The teacher will now see "Feedback received" and a notification dot on My lesson plan folder.');
     } catch (err) {
+      setFeedbackError('Could not save feedback right now. Please try again.');
       handleFirestoreError(
         err,
         OperationType.UPDATE,
@@ -296,24 +329,85 @@ export function AdminTeacherFoldersTab() {
                   </div>
                 )}
 
-                <form onSubmit={handleSendFeedback} className="space-y-3 pt-3 border-t border-[#E5D9EC] dark:border-[#332442]">
-                  <label
-                    htmlFor="admin-plan-feedback"
-                    className="block text-sm font-bold text-[#350948] dark:text-[#F5EEF9]"
-                  >
-                    Coordinator feedback
-                  </label>
-                  <textarea
-                    id="admin-plan-feedback"
-                    rows={4}
-                    maxLength={4000}
-                    required
-                    disabled={saving}
-                    value={feedbackDraft}
-                    onChange={(e) => setFeedbackDraft(e.target.value)}
-                    placeholder="Write supportive strengths, suggestions, or timing tips..."
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#1F1629] border border-[#D8C5E4] dark:border-[#4A3361] text-sm text-[#1F1A24] dark:text-[#F5EEF9] focus:border-[#9E5874] focus:outline-none resize-y"
-                  />
+                <form onSubmit={handleSendFeedback} className="space-y-4 pt-3 border-t border-[#E5D9EC] dark:border-[#332442]">
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="admin-plan-feedback"
+                      className="block text-sm font-bold text-[#350948] dark:text-[#F5EEF9]"
+                    >
+                      Coordinator feedback
+                    </label>
+                    <textarea
+                      id="admin-plan-feedback"
+                      rows={4}
+                      maxLength={4000}
+                      disabled={saving}
+                      value={feedbackDraft}
+                      onChange={(e) => setFeedbackDraft(e.target.value)}
+                      placeholder="Write supportive strengths, suggestions, or timing tips..."
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#1F1629] border border-[#D8C5E4] dark:border-[#4A3361] text-sm text-[#1F1A24] dark:text-[#F5EEF9] focus:border-[#9E5874] focus:outline-none resize-y"
+                    />
+                  </div>
+
+                  {/* Attach feedback link (HTTPS) */}
+                  <div className="rounded-xl bg-white dark:bg-[#1F1629] border border-[#E5D9EC] dark:border-[#332442] p-3.5 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#350948] dark:text-[#F5EEF9]">
+                        <Link2 className="w-3.5 h-3.5 text-[#9E5874]" />
+                        Attach feedback link (https, optional)
+                      </span>
+                      {toSafeHttpsUrl(feedbackLinkDraft) && (
+                        <a
+                          href={toSafeHttpsUrl(feedbackLinkDraft) || '#'}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-[11px] font-bold text-[#9E5874] hover:underline"
+                        >
+                          Test link
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      <div className="sm:col-span-2">
+                        <label htmlFor="admin-plan-feedback-link" className="sr-only">
+                          Feedback link (https://)
+                        </label>
+                        <input
+                          id="admin-plan-feedback-link"
+                          type="url"
+                          maxLength={800}
+                          disabled={saving}
+                          value={feedbackLinkDraft}
+                          onChange={(e) => setFeedbackLinkDraft(e.target.value)}
+                          placeholder="https://docs.google.com/... (annotated plan or feedback form)"
+                          className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-[#FAF7FC] dark:bg-[#160F1F] border border-[#D8C5E4] dark:border-[#4A3361] text-xs text-[#1F1A24] dark:text-[#F5EEF9] focus:border-[#9E5874] focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="admin-plan-feedback-link-label" className="sr-only">
+                          Link label (optional)
+                        </label>
+                        <input
+                          id="admin-plan-feedback-link-label"
+                          type="text"
+                          maxLength={180}
+                          disabled={saving}
+                          value={feedbackLinkLabelDraft}
+                          onChange={(e) => setFeedbackLinkLabelDraft(e.target.value)}
+                          placeholder="Label (e.g. Feedback doc)"
+                          className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-[#FAF7FC] dark:bg-[#160F1F] border border-[#D8C5E4] dark:border-[#4A3361] text-xs text-[#1F1A24] dark:text-[#F5EEF9] focus:border-[#9E5874] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {feedbackError && (
+                    <p className="text-xs font-semibold text-red-700 dark:text-red-300 flex items-center gap-1.5">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                      {feedbackError}
+                    </p>
+                  )}
                   {savedToast && (
                     <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
                       {savedToast}

@@ -12,7 +12,7 @@
 
 export const BRAND = {
   appName: 'YAO English Teacher Hub',
-  subtitle: 'Academic Coordinator plan: Month 1 and the road to Month 6',
+  subtitle: 'Academic Coordinator plan: Month 1 (December) and the road to Month 6 (May)',
   draftBadge: 'Draft plan',
   logoPath: '/assets/aistudio/YAO_English_Logo_4a78aac6.jpg',
   coordinatorPosterPath: '/assets/aistudio/profile_YAO_English_c33b7b4b.jpg',
@@ -20,9 +20,9 @@ export const BRAND = {
 };
 
 export const PAGE_SUMMARIES = {
-  home: 'In short: See your next three actions, Tr Hein’s pinned note, and how the team is moving through Month 1.',
+  home: 'In short: See your next three actions, Tr Hein’s pinned note, and how the team is moving through Month 1 (December).',
   plan: 'In short: Meet your Academic Coordinator, see my 9 main jobs, and read my clear promises to every teacher.',
-  roadmap: 'In short: Follow our detailed Month 1 plan week by week, plus our draft roadmap for Months 2 to 6.',
+  roadmap: 'In short: Follow our detailed Month 1 (December) plan week by week, plus our draft roadmap from Month 2 (January) to Month 6 (May).',
   team: 'In short: Get to know every YAO teacher, see who teaches which level, and say hello to your teammates.',
   resources: 'In short: Find, preview, bookmark, and save personal notes on every YAO coursebook, slide deck, and activity.',
   training: 'In short: Join our twice-monthly training workshops, RSVP in one click, and share a short weekly reflection.',
@@ -533,9 +533,10 @@ export const ROADMAP_MONTH_1_WEEKS = [
 export const ROADMAP_FUTURE_MONTHS = [
   {
     month: 2,
-    title: 'Month 2: Better lessons step by step',
+    calendarMonth: 'January',
+    title: 'Month 2 (January): Better lessons step by step',
     isReview: false,
-    tag: 'Draft: we adjust after the Month 1 review',
+    tag: 'Draft: we adjust after the Month 1 (December) review',
     points: [
       'Focus on clear instructions, checking understanding (CCQs/ICQs), and smooth online classroom management.',
       'Observe classes in rotation and agree on 1 or 2 practical changes with follow-up support.',
@@ -544,21 +545,23 @@ export const ROADMAP_FUTURE_MONTHS = [
   },
   {
     month: 3,
-    title: 'Month 3: Strong materials & steady progress',
+    calendarMonth: 'February',
+    title: 'Month 3 (February): Strong materials & steady progress',
     isReview: true,
-    reviewLabel: 'Review Point 2 (Halfway Review)',
-    tag: 'Draft: we adjust after the Month 1 review',
+    reviewLabel: 'Review Point 2 (February Halfway Review)',
+    tag: 'Draft: we adjust after the Month 1 (December) review',
     points: [
       'Check slides, audio files, and class activities across every level to fix gaps.',
       'Maintain steady weekly syllabus tracking across all groups.',
-      'Hold Halfway Review (Month 3) with the Founder and gather team feedback.',
+      'Hold Halfway Review (Month 3 — February) with the Founder and gather team feedback.',
     ],
   },
   {
     month: 4,
-    title: 'Month 4: Help students who struggle',
+    calendarMonth: 'March',
+    title: 'Month 4 (March): Help students who struggle',
     isReview: false,
-    tag: 'Draft: we adjust after the Month 1 review',
+    tag: 'Draft: we adjust after the Month 1 (December) review',
     points: [
       'Partner closely with the Student Support Coordinator to support learners who need extra help.',
       'Launch optional, friendly peer observations so teachers can learn ideas from one another.',
@@ -567,9 +570,10 @@ export const ROADMAP_FUTURE_MONTHS = [
   },
   {
     month: 5,
-    title: 'Month 5: Teachers practise and grow',
+    calendarMonth: 'April',
+    title: 'Month 5 (April): Teachers practise and grow',
     isReview: false,
-    tag: 'Draft: we adjust after the Month 1 review',
+    tag: 'Draft: we adjust after the Month 1 (December) review',
     points: [
       'Short practice teaching (micro-teaching) sessions with Tr Hein in a safe, supportive group.',
       'Watch and discuss model lessons together.',
@@ -578,12 +582,13 @@ export const ROADMAP_FUTURE_MONTHS = [
   },
   {
     month: 6,
-    title: 'Month 6: Check results and plan ahead',
+    calendarMonth: 'May',
+    title: 'Month 6 (May): Check results and plan ahead',
     isReview: true,
-    reviewLabel: 'Review Point 3 (6-Month Review)',
-    tag: 'Draft: we adjust after the Month 1 review',
+    reviewLabel: 'Review Point 3 (May 6-Month Review)',
+    tag: 'Draft: we adjust after the Month 1 (December) review',
     points: [
-      'Observe classes again and celebrate growth compared with Month 1 baselines.',
+      'Observe classes again and celebrate growth compared with Month 1 (December) baselines.',
       'Publish the concise YAO Teacher Handbook built from our shared tools and lessons learned.',
       'Deliver the 6-month progress report and co-create our next 6-month plan.',
     ],
@@ -690,13 +695,13 @@ export const GOOD_PRACTICE_CARDS = [
     title: 'Peer Observation',
     source: 'Collaborative School Practice',
     idea: 'Teachers learn huge amounts simply by watching a colleague teach for 20 minutes and noticing one great technique to borrow.',
-    howYaoUsesIt: 'Starting in Month 4, we invite teachers to join optional, friendly peer visits focused only on collecting good ideas.',
+    howYaoUsesIt: 'Starting in Month 4 (March), we invite teachers to join optional, friendly peer visits focused only on collecting good ideas.',
   },
   {
     title: 'Practice Teaching (CELTA-Style Micro-Teaching)',
     source: 'Cambridge CELTA Training Model',
     idea: 'Practising a 5-minute instruction or grammar check with fellow teachers builds confidence before trying it with real students.',
-    howYaoUsesIt: 'In our workshops and Month 5 sessions, Tr Hein demos one short stage first, then teachers practise safely together.',
+    howYaoUsesIt: 'In our workshops and Month 5 (April) sessions, Tr Hein demos one short stage first, then teachers practise safely together.',
   },
   {
     title: 'The Reflective Cycle',
@@ -714,7 +719,7 @@ export const GOOD_PRACTICE_CARDS = [
     title: '30-60-90 Day Onboarding Plan',
     source: 'Structured Academic Induction',
     idea: 'New teachers thrive when they know exactly what to focus on in their first 30, 60, and 90 days.',
-    howYaoUsesIt: 'Our Month 1 Welcome Pack (orientation videos, coursebook walkthrough, practice lesson, and early check-in) sets every new hire up to succeed.',
+    howYaoUsesIt: 'Our Month 1 (December) Welcome Pack (orientation videos, coursebook walkthrough, practice lesson, and early check-in) sets every new hire up to succeed.',
   },
 ];
 
@@ -722,7 +727,7 @@ export const ADMIN_TARGETS = [
   {
     id: 'obs-monthly',
     title: 'Two visits per teacher each month (two observations each month)',
-    detail: 'Planned in rotation with advance notice — developmental baseline in Month 1.',
+    detail: 'Planned in rotation with advance notice — developmental baseline in Month 1 (December).',
   },
   {
     id: 'feedback-2days',
@@ -732,7 +737,7 @@ export const ADMIN_TARGETS = [
   {
     id: 'training-twice',
     title: 'Training twice a month',
-    detail: 'Month 1 led by Tr Hein; from later months, teachers also co-lead sessions.',
+    detail: 'Month 1 (December) led by Tr Hein; from Month 2 (January) onwards, teachers also co-lead sessions.',
   },
   {
     id: 'syllabus-weekly',
@@ -741,7 +746,7 @@ export const ADMIN_TARGETS = [
   },
   {
     id: 'materials-m3',
-    title: 'Materials checked for every level by Month 3',
+    title: 'Materials checked for every level by Month 3 (February)',
     detail: 'Slides, audio files, activities, and assessments verified across all YAO levels.',
   },
   {

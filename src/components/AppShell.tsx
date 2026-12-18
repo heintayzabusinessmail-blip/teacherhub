@@ -55,7 +55,7 @@ const ALL_NAV_ITEMS: NavItemDef[] = [
   { id: 'training', label: 'Training', shortLabel: 'Training', icon: GraduationCap, group: 'team' },
   { id: 'voice', label: 'Teacher Voice & FAQ', shortLabel: 'Voice', icon: MessageSquare, group: 'team' },
   { id: 'lesson-obs-hub', label: 'Planning & Observation', shortLabel: 'Plan & Obs', icon: FileCheck2, group: 'team' },
-  { id: 'my-folder', label: 'My folder', shortLabel: 'My folder', icon: Folder, group: 'team', teacherOnly: true },
+  { id: 'my-folder', label: 'My lesson plan folder', shortLabel: 'My plans', icon: Folder, group: 'team', teacherOnly: true },
   { id: 'good-practice', label: 'Good Practice', shortLabel: 'Practice', icon: BookOpen, group: 'team' },
   { id: 'admin', label: 'Admin Dashboard', shortLabel: 'Admin', icon: Shield, group: 'admin' },
 ];
@@ -118,7 +118,7 @@ export function AppShell({ activeTab, onSelectTab, children }: AppShellProps) {
               {BRAND.appName}
             </p>
             <p className="text-xs text-[#5A4A66] dark:text-[#BBAAC9] mt-0.5 leading-snug">
-              Month 1 & Road to Month 6
+              Month 1 (Dec) – Month 6 (May)
             </p>
           </div>
         </div>
