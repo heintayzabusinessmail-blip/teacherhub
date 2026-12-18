@@ -437,9 +437,9 @@ export interface SiteLinkDoc {
   updatedAt?: Timestamp | null;
 }
 
-export type TeacherPlanLevel = 'A1' | 'A2' | 'B1' | 'B1+' | 'B2' | 'C1';
+export type TeacherPlanLevel = '' | 'A1' | 'A2' | 'B1' | 'B1+' | 'B2' | 'C1';
 
-export type TeacherPlanFramework = 'PPP' | 'TBL speaking' | 'TBL writing' | 'Other';
+export type TeacherPlanFramework = '' | 'PPP' | 'TBL speaking' | 'TBL writing' | 'Other';
 
 export type TeacherPlanStatus = 'submitted' | 'feedback_sent';
 

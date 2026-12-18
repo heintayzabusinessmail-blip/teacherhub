@@ -84,6 +84,13 @@ service cloud.firestore {
         && (val == '' || val.matches('^https://.+'));
     }
 
+    function isValidRequiredHttpsUrl(val, maxLen) {
+      return val is string
+        && val.size() >= 9
+        && val.size() <= maxLen
+        && val.matches('^https://.+');
+    }
+
     function isValidStringList(val, maxItems) {
       return val is list
         && val.size() <= maxItems
@@ -715,14 +722,14 @@ service cloud.firestore {
         ])
         && isValidId(data.teacherUid)
         && isValidString(data.teacherName, 1, 120)
-        && data.level in ['A1', 'A2', 'B1', 'B1+', 'B2', 'C1']
-        && isValidString(data.lesson, 1, 60)
+        && data.level in ['', 'A1', 'A2', 'B1', 'B1+', 'B2', 'C1']
+        && isValidString(data.lesson, 0, 60)
         && isValidString(data.classDate, 0, 60)
-        && data.framework in ['PPP', 'TBL speaking', 'TBL writing', 'Other']
-        && isValidString(data.mainAim, 1, 1000)
+        && data.framework in ['', 'PPP', 'TBL speaking', 'TBL writing', 'Other']
+        && isValidString(data.mainAim, 0, 1000)
         && isValidString(data.smallerAims, 0, 1000)
         && isValidString(data.targetLanguage, 0, 1000)
-        && isValidString(data.stages, 1, 8000)
+        && isValidString(data.stages, 0, 8000)
         && isValidString(data.anticipatedProblems, 0, 2500)
         && isValidString(data.homework, 0, 800)
         && isValidString(data.question, 0, 1000)
@@ -1436,6 +1443,7 @@ service cloud.firestore {
           );
         allow create: if isValidId(teacherUid) && isValidId(planId)
           && isValidTeacherFolderPlan(incoming())
+          && isValidRequiredHttpsUrl(incoming().fileUrl, 800)
           && incoming().teacherUid == teacherUid
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time
@@ -1467,6 +1475,7 @@ service cloud.firestore {
               && teacherUid == request.auth.uid
               && existing().status == 'submitted'
               && incoming().status == 'submitted'
+              && isValidRequiredHttpsUrl(incoming().fileUrl, 800)
               && incoming().feedback == existing().feedback
               && incoming().feedbackBy == existing().feedbackBy
               && incoming().feedbackAt == existing().feedbackAt

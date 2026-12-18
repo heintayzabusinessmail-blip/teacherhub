@@ -144,7 +144,9 @@ export function AdminTeacherFoldersTab() {
                         {plan.teacherName}
                       </p>
                       <p className="text-sm font-extrabold text-[#1F122B] dark:text-[#F5EEF9]">
-                        {plan.level} · Lesson {plan.lesson}
+                        {[plan.level, plan.lesson ? `Lesson ${plan.lesson}` : '']
+                          .filter(Boolean)
+                          .join(' · ') || plan.fileName || 'Lesson plan'}
                       </p>
                     </div>
                     <span
@@ -167,12 +169,19 @@ export function AdminTeacherFoldersTab() {
                       )}
                     </span>
                   </div>
-                  <p className="text-xs text-[#3A2847] dark:text-[#DFD0EC] line-clamp-2">
-                    {plan.mainAim}
-                  </p>
+                  {plan.mainAim && (
+                    <p className="text-xs text-[#3A2847] dark:text-[#DFD0EC] line-clamp-2">
+                      {plan.mainAim}
+                    </p>
+                  )}
                   <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#5A4A66] dark:text-[#BBAAC9]">
-                    <span>{plan.framework}</span>
+                    {plan.framework && <span>{plan.framework}</span>}
                     {plan.classDate && <span>Class: {plan.classDate}</span>}
+                    {plan.fileUrl && (
+                      <span className="text-[#350948] dark:text-[#E2B8D0] font-semibold">
+                        File link
+                      </span>
+                    )}
                     {plan.teacherReply && (
                       <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
                         Has reply
@@ -195,10 +204,12 @@ export function AdminTeacherFoldersTab() {
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E5D9EC] dark:border-[#332442] pb-4">
                   <div>
                     <p className="text-xs font-bold text-[#9E5874] dark:text-[#E2A5BE]">
-                      {selectedPlan.teacherName} · {selectedPlan.framework}
+                      {[selectedPlan.teacherName, selectedPlan.framework].filter(Boolean).join(' · ')}
                     </p>
                     <h3 className="text-lg font-extrabold text-[#350948] dark:text-[#F5EEF9]">
-                      {selectedPlan.level} · Lesson {selectedPlan.lesson}
+                      {[selectedPlan.level, selectedPlan.lesson ? `Lesson ${selectedPlan.lesson}` : '']
+                        .filter(Boolean)
+                        .join(' · ') || selectedPlan.fileName || 'Lesson plan'}
                     </h3>
                     <div className="flex flex-wrap items-center gap-3 text-xs text-[#5A4A66] dark:text-[#BBAAC9] mt-1">
                       {selectedPlan.classDate && (
@@ -229,10 +240,12 @@ export function AdminTeacherFoldersTab() {
                 </div>
 
                 <div className="space-y-3 text-sm">
-                  <div>
-                    <p className="text-[11px] font-bold uppercase text-[#9E5874]">Main aim</p>
-                    <p className="whitespace-pre-wrap text-[#1F1A24] dark:text-[#F5EEF9]">{selectedPlan.mainAim}</p>
-                  </div>
+                  {selectedPlan.mainAim && (
+                    <div>
+                      <p className="text-[11px] font-bold uppercase text-[#9E5874]">Main aim</p>
+                      <p className="whitespace-pre-wrap text-[#1F1A24] dark:text-[#F5EEF9]">{selectedPlan.mainAim}</p>
+                    </div>
+                  )}
                   {selectedPlan.smallerAims && (
                     <div>
                       <p className="text-[11px] font-bold uppercase text-[#9E5874]">Smaller aims</p>
@@ -245,10 +258,12 @@ export function AdminTeacherFoldersTab() {
                       <p className="whitespace-pre-wrap text-[#1F1A24] dark:text-[#F5EEF9]">{selectedPlan.targetLanguage}</p>
                     </div>
                   )}
-                  <div>
-                    <p className="text-[11px] font-bold uppercase text-[#9E5874]">Stages</p>
-                    <p className="whitespace-pre-wrap text-[#1F1A24] dark:text-[#F5EEF9]">{selectedPlan.stages}</p>
-                  </div>
+                  {selectedPlan.stages && (
+                    <div>
+                      <p className="text-[11px] font-bold uppercase text-[#9E5874]">Stages</p>
+                      <p className="whitespace-pre-wrap text-[#1F1A24] dark:text-[#F5EEF9]">{selectedPlan.stages}</p>
+                    </div>
+                  )}
                   {selectedPlan.anticipatedProblems && (
                     <div>
                       <p className="text-[11px] font-bold uppercase text-[#9E5874]">Anticipated problems</p>

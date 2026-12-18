@@ -763,10 +763,10 @@
       "properties": {
         "teacherUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "teacherName": { "type": "string", "maxLength": 120 },
-        "level": { "type": "string", "enum": ["A1", "A2", "B1", "B1+", "B2", "C1"] },
+        "level": { "type": "string", "enum": ["", "A1", "A2", "B1", "B1+", "B2", "C1"] },
         "lesson": { "type": "string", "maxLength": 60 },
         "classDate": { "type": "string", "maxLength": 60 },
-        "framework": { "type": "string", "enum": ["PPP", "TBL speaking", "TBL writing", "Other"] },
+        "framework": { "type": "string", "enum": ["", "PPP", "TBL speaking", "TBL writing", "Other"] },
         "mainAim": { "type": "string", "maxLength": 1000 },
         "smallerAims": { "type": "string", "maxLength": 1000 },
         "targetLanguage": { "type": "string", "maxLength": 1000 },

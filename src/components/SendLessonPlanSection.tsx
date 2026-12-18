@@ -58,12 +58,12 @@ export interface LessonPlanFormValues {
   fileName: string;
 }
 
-export function createEmptyLessonPlanForm(defaultLevel: TeacherPlanLevel = 'A2'): LessonPlanFormValues {
+export function createEmptyLessonPlanForm(defaultLevel: TeacherPlanLevel = ''): LessonPlanFormValues {
   return {
     level: defaultLevel,
     lesson: '',
     classDate: '',
-    framework: 'PPP',
+    framework: '',
     mainAim: '',
     smallerAims: '',
     targetLanguage: '',
@@ -95,20 +95,17 @@ export function planToFormValues(plan: TeacherFolderPlanDoc): LessonPlanFormValu
 }
 
 export function validateLessonPlanForm(values: LessonPlanFormValues): string | null {
-  if (!TEACHER_PLAN_LEVELS.includes(values.level)) {
-    return 'Please choose a level (A1 to C1).';
+  if (values.level && !TEACHER_PLAN_LEVELS.includes(values.level)) {
+    return 'Please choose a valid level (A1 to C1) or leave it blank.';
   }
-  if (!values.lesson.trim()) {
-    return 'Please enter the lesson (for example 1A).';
-  }
-  if (!values.mainAim.trim()) {
-    return 'Please enter your main aim.';
-  }
-  if (!values.stages.trim()) {
-    return 'Please enter your lesson stages.';
+  if (values.framework && !TEACHER_PLAN_FRAMEWORKS.includes(values.framework)) {
+    return 'Please choose a valid framework or leave it blank.';
   }
   const trimmedUrl = values.fileUrl.trim();
-  if (trimmedUrl.length > 0 && !toSafeHttpsUrl(trimmedUrl)) {
+  if (!trimmedUrl) {
+    return 'Please paste the HTTPS link to your lesson plan file (shared with the coordinator).';
+  }
+  if (!toSafeHttpsUrl(trimmedUrl)) {
     return 'Your file link must start with https:// (for example a shared Google Drive or OneDrive link).';
   }
   return null;
@@ -142,16 +139,16 @@ export function LessonPlanFormFields({
             htmlFor={`${idPrefix}-level`}
             className="block text-[15px] font-bold text-[#350948] dark:text-[#F5EEF9]"
           >
-            Level <span className="text-[#9E5874]">*</span>
+            Level
           </label>
           <select
             id={`${idPrefix}-level`}
-            required
             disabled={disabled}
             value={values.level}
             onChange={(e) => setField('level', e.target.value as TeacherPlanLevel)}
             className="w-full min-h-[46px] px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#170F20] border border-[#D8C5E4] dark:border-[#4A3361] text-[16px] text-[#1F1A24] dark:text-[#F5EEF9] focus:border-[#9E5874] focus:outline-none"
           >
+            <option value="">Select level (optional)</option>
             {TEACHER_PLAN_LEVELS.map((lvl) => (
               <option key={lvl} value={lvl}>
                 {lvl}
@@ -165,12 +162,11 @@ export function LessonPlanFormFields({
             htmlFor={`${idPrefix}-lesson`}
             className="block text-[15px] font-bold text-[#350948] dark:text-[#F5EEF9]"
           >
-            Lesson <span className="text-[#9E5874]">*</span>
+            Lesson
           </label>
           <input
             id={`${idPrefix}-lesson`}
             type="text"
-            required
             maxLength={60}
             disabled={disabled}
             value={values.lesson}
@@ -211,6 +207,7 @@ export function LessonPlanFormFields({
             onChange={(e) => setField('framework', e.target.value as TeacherPlanFramework)}
             className="w-full min-h-[46px] px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#170F20] border border-[#D8C5E4] dark:border-[#4A3361] text-[16px] text-[#1F1A24] dark:text-[#F5EEF9] focus:border-[#9E5874] focus:outline-none"
           >
+            <option value="">Select framework (optional)</option>
             {TEACHER_PLAN_FRAMEWORKS.map((fw) => (
               <option key={fw} value={fw}>
                 {fw}
@@ -226,11 +223,10 @@ export function LessonPlanFormFields({
             htmlFor={`${idPrefix}-mainAim`}
             className="block text-[15px] font-bold text-[#350948] dark:text-[#F5EEF9]"
           >
-            Main aim <span className="text-[#9E5874]">*</span>
+            Main aim
           </label>
           <textarea
             id={`${idPrefix}-mainAim`}
-            required
             rows={3}
             maxLength={1000}
             disabled={disabled}
@@ -285,11 +281,10 @@ export function LessonPlanFormFields({
           htmlFor={`${idPrefix}-stages`}
           className="block text-[15px] font-bold text-[#350948] dark:text-[#F5EEF9]"
         >
-          Stages (with aim, interaction, minutes and procedure) <span className="text-[#9E5874]">*</span>
+          Stages (with aim, interaction, minutes and procedure)
         </label>
         <textarea
           id={`${idPrefix}-stages`}
-          required
           rows={6}
           maxLength={8000}
           disabled={disabled}
@@ -359,14 +354,17 @@ export function LessonPlanFormFields({
         />
       </div>
 
-      {/* File link box (HTTPS, shared with coordinator) */}
+      {/* File link box (HTTPS, shared with coordinator — REQUIRED) */}
       <div className="rounded-2xl bg-[#F3EDF6] dark:bg-[#221630] border border-[#E3D5EB] dark:border-[#352445] p-4 sm:p-5 space-y-3">
         <div className="flex items-center gap-2 text-[#350948] dark:text-[#F5EEF9] font-bold text-[16px]">
           <Link2 className="w-4 h-4 text-[#9E5874] shrink-0" />
-          <span>Link to your file (https, shared with the coordinator)</span>
+          <span>
+            Link to your file (https, shared with the coordinator){' '}
+            <span className="text-[#9E5874]">*</span>
+          </span>
         </div>
         <p className="text-[14px] text-[#5A4A66] dark:text-[#C5B4D4]">
-          Paste a shared HTTPS link to your PDF, DOCX, PPTX, slides, or image (for example Google Drive or OneDrive). Please do not include any student personal data.
+          Required — paste a shared HTTPS link to your PDF, DOCX, PPTX, slides, or image (for example Google Drive or OneDrive) so the coordinator can open and review it. Please do not include any student personal data.
         </p>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <div className="md:col-span-2 space-y-1">
@@ -374,11 +372,13 @@ export function LessonPlanFormFields({
               htmlFor={`${idPrefix}-fileUrl`}
               className="block text-[13px] font-semibold text-[#350948] dark:text-[#E8D5F5]"
             >
-              Link to your file (https, shared with the coordinator)
+              Link to your file (https, shared with the coordinator){' '}
+              <span className="text-[#9E5874]">*</span>
             </label>
             <input
               id={`${idPrefix}-fileUrl`}
               type="url"
+              required
               maxLength={800}
               disabled={disabled}
               value={values.fileUrl}
@@ -479,8 +479,10 @@ export function SendLessonPlanSection({ onNavigate }: SendLessonPlanSectionProps
       const folderRef = doc(db, 'teacherFolders', user.uid);
       if (!myTeacherFolder) {
         const initialLevels = Array.from(
-          new Set([...(myProfile?.levels || []), values.level])
-        ).slice(0, 10);
+          new Set([...(myProfile?.levels || []), ...(values.level ? [values.level] : [])])
+        )
+          .filter(Boolean)
+          .slice(0, 10);
         await setDoc(folderRef, {
           uid: user.uid,
           name: teacherName,
@@ -488,7 +490,11 @@ export function SendLessonPlanSection({ onNavigate }: SendLessonPlanSectionProps
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
-      } else if (!myTeacherFolder.levelsTaught.includes(values.level) && myTeacherFolder.levelsTaught.length < 10) {
+      } else if (
+        values.level &&
+        !myTeacherFolder.levelsTaught.includes(values.level) &&
+        myTeacherFolder.levelsTaught.length < 10
+      ) {
         await updateDoc(folderRef, {
           name: teacherName,
           levelsTaught: [...myTeacherFolder.levelsTaught, values.level].slice(0, 10),
@@ -524,12 +530,21 @@ export function SendLessonPlanSection({ onNavigate }: SendLessonPlanSectionProps
 
       // Notify Admin (best effort, never blocks submission)
       try {
+        const planSummaryParts = [values.level, values.lesson.trim()].filter(Boolean).join(' ');
+        const notifTitle = planSummaryParts
+          ? `${teacherName} sent a ${planSummaryParts} lesson plan`
+          : `${teacherName} sent a lesson plan`;
+        const notifMessage =
+          values.mainAim.trim() ||
+          values.fileName.trim() ||
+          safeFileUrl ||
+          'New lesson plan submitted.';
         await addDoc(collection(db, 'notifications'), {
           audience: 'admin',
           category: 'lesson_plan_submitted',
           priority: 'normal',
-          title: `${teacherName} sent a ${values.level} ${values.lesson.trim()} lesson plan`,
-          message: values.mainAim.trim().slice(0, 220),
+          title: notifTitle.slice(0, 140),
+          message: notifMessage.slice(0, 220),
           actorUid: user.uid,
           actorName: teacherName,
           targetTab: 'admin',
@@ -574,7 +589,7 @@ export function SendLessonPlanSection({ onNavigate }: SendLessonPlanSectionProps
           Send a lesson plan
         </h2>
         <p className="text-[17px] text-[#5A4A66] dark:text-[#C5B4D4] mt-1">
-          Send your 90-minute lesson plan to your private folder for coordinator feedback. Required fields are marked with <span className="text-[#9E5874] font-bold">*</span>. Do not include student names or personal data.
+          Send your 90-minute lesson plan to your private folder for coordinator feedback. Only the file link (<span className="text-[#9E5874] font-bold">*</span>) is required — all other fields are optional. Do not include student names or personal data.
         </p>
       </div>
 

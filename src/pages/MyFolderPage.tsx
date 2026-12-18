@@ -286,12 +286,16 @@ export function MyFolderPage({ onNavigate }: MyFolderPageProps) {
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-[#F0E6F5] dark:border-[#2E203D] pb-5">
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="px-2.5 py-1 rounded-lg bg-[#350948] text-white text-xs font-bold">
-                  {selectedPlan.level}
-                </span>
-                <span className="px-2.5 py-1 rounded-lg bg-[#F3EDF6] dark:bg-[#2A1D38] text-[#350948] dark:text-[#E8D5F5] text-xs font-semibold">
-                  {selectedPlan.framework}
-                </span>
+                {selectedPlan.level && (
+                  <span className="px-2.5 py-1 rounded-lg bg-[#350948] text-white text-xs font-bold">
+                    {selectedPlan.level}
+                  </span>
+                )}
+                {selectedPlan.framework && (
+                  <span className="px-2.5 py-1 rounded-lg bg-[#F3EDF6] dark:bg-[#2A1D38] text-[#350948] dark:text-[#E8D5F5] text-xs font-semibold">
+                    {selectedPlan.framework}
+                  </span>
+                )}
                 {selectedPlan.classDate && (
                   <span className="inline-flex items-center gap-1 text-xs text-[#5A4A66] dark:text-[#BBAAC9]">
                     <Calendar className="w-3.5 h-3.5 text-[#9E5874]" />
@@ -300,7 +304,7 @@ export function MyFolderPage({ onNavigate }: MyFolderPageProps) {
                 )}
               </div>
               <h1 className="text-2xl font-extrabold text-[#350948] dark:text-[#F5EEF9]">
-                Lesson {selectedPlan.lesson}
+                {selectedPlan.lesson ? `Lesson ${selectedPlan.lesson}` : selectedPlan.fileName || 'Lesson plan'}
               </h1>
               {selectedPlan.createdAt && (
                 <p className="text-xs text-[#5A4A66] dark:text-[#BBAAC9]">
@@ -424,27 +428,31 @@ export function MyFolderPage({ onNavigate }: MyFolderPageProps) {
                 </div>
               )}
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="p-4 rounded-xl bg-[#FAF7FC] dark:bg-[#160F1F] border border-[#E5D9EC] dark:border-[#332442] space-y-1">
-                  <h2 className="text-xs font-bold uppercase tracking-wide text-[#9E5874] dark:text-[#E2A5BE]">
-                    Main aim
-                  </h2>
-                  <p className="whitespace-pre-wrap text-[#1F1A24] dark:text-[#F5EEF9]">
-                    {selectedPlan.mainAim}
-                  </p>
-                </div>
+              {(selectedPlan.mainAim || selectedPlan.smallerAims) && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {selectedPlan.mainAim && (
+                    <div className="p-4 rounded-xl bg-[#FAF7FC] dark:bg-[#160F1F] border border-[#E5D9EC] dark:border-[#332442] space-y-1">
+                      <h2 className="text-xs font-bold uppercase tracking-wide text-[#9E5874] dark:text-[#E2A5BE]">
+                        Main aim
+                      </h2>
+                      <p className="whitespace-pre-wrap text-[#1F1A24] dark:text-[#F5EEF9]">
+                        {selectedPlan.mainAim}
+                      </p>
+                    </div>
+                  )}
 
-                {selectedPlan.smallerAims && (
-                  <div className="p-4 rounded-xl bg-[#FAF7FC] dark:bg-[#160F1F] border border-[#E5D9EC] dark:border-[#332442] space-y-1">
-                    <h2 className="text-xs font-bold uppercase tracking-wide text-[#9E5874] dark:text-[#E2A5BE]">
-                      Smaller aims
-                    </h2>
-                    <p className="whitespace-pre-wrap text-[#1F1A24] dark:text-[#F5EEF9]">
-                      {selectedPlan.smallerAims}
-                    </p>
-                  </div>
-                )}
-              </div>
+                  {selectedPlan.smallerAims && (
+                    <div className="p-4 rounded-xl bg-[#FAF7FC] dark:bg-[#160F1F] border border-[#E5D9EC] dark:border-[#332442] space-y-1">
+                      <h2 className="text-xs font-bold uppercase tracking-wide text-[#9E5874] dark:text-[#E2A5BE]">
+                        Smaller aims
+                      </h2>
+                      <p className="whitespace-pre-wrap text-[#1F1A24] dark:text-[#F5EEF9]">
+                        {selectedPlan.smallerAims}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {selectedPlan.targetLanguage && (
                 <div className="p-4 rounded-xl bg-[#FAF7FC] dark:bg-[#160F1F] border border-[#E5D9EC] dark:border-[#332442] space-y-1">
@@ -457,14 +465,16 @@ export function MyFolderPage({ onNavigate }: MyFolderPageProps) {
                 </div>
               )}
 
-              <div className="p-4 rounded-xl bg-[#FAF7FC] dark:bg-[#160F1F] border border-[#E5D9EC] dark:border-[#332442] space-y-1">
-                <h2 className="text-xs font-bold uppercase tracking-wide text-[#9E5874] dark:text-[#E2A5BE]">
-                  Stages
-                </h2>
-                <p className="whitespace-pre-wrap text-[#1F1A24] dark:text-[#F5EEF9]">
-                  {selectedPlan.stages}
-                </p>
-              </div>
+              {selectedPlan.stages && (
+                <div className="p-4 rounded-xl bg-[#FAF7FC] dark:bg-[#160F1F] border border-[#E5D9EC] dark:border-[#332442] space-y-1">
+                  <h2 className="text-xs font-bold uppercase tracking-wide text-[#9E5874] dark:text-[#E2A5BE]">
+                    Stages
+                  </h2>
+                  <p className="whitespace-pre-wrap text-[#1F1A24] dark:text-[#F5EEF9]">
+                    {selectedPlan.stages}
+                  </p>
+                </div>
+              )}
 
               {(selectedPlan.anticipatedProblems || selectedPlan.homework) && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -652,15 +662,19 @@ export function MyFolderPage({ onNavigate }: MyFolderPageProps) {
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="space-y-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="px-2.5 py-0.5 rounded-lg bg-[#350948] text-white text-xs font-bold">
-                        {plan.level}
-                      </span>
+                      {plan.level && (
+                        <span className="px-2.5 py-0.5 rounded-lg bg-[#350948] text-white text-xs font-bold">
+                          {plan.level}
+                        </span>
+                      )}
                       <span className="text-base font-extrabold text-[#1F122B] dark:text-[#F5EEF9]">
-                        Lesson {plan.lesson}
+                        {plan.lesson ? `Lesson ${plan.lesson}` : plan.fileName || 'Lesson plan'}
                       </span>
-                      <span className="px-2 py-0.5 rounded-md bg-[#F3EDF6] dark:bg-[#2A1D38] text-[#5A4A66] dark:text-[#C5B4D4] text-xs font-semibold">
-                        {plan.framework}
-                      </span>
+                      {plan.framework && (
+                        <span className="px-2 py-0.5 rounded-md bg-[#F3EDF6] dark:bg-[#2A1D38] text-[#5A4A66] dark:text-[#C5B4D4] text-xs font-semibold">
+                          {plan.framework}
+                        </span>
+                      )}
                       {unread && (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#9E5874] text-white text-[11px] font-bold">
                           New feedback
@@ -668,9 +682,11 @@ export function MyFolderPage({ onNavigate }: MyFolderPageProps) {
                       )}
                     </div>
 
-                    <p className="text-sm text-[#3A2847] dark:text-[#DFD0EC] line-clamp-2">
-                      {plan.mainAim}
-                    </p>
+                    {plan.mainAim && (
+                      <p className="text-sm text-[#3A2847] dark:text-[#DFD0EC] line-clamp-2">
+                        {plan.mainAim}
+                      </p>
+                    )}
                   </div>
 
                   <span
