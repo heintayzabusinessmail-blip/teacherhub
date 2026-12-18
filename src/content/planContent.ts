@@ -19,20 +19,35 @@ export const BRAND = {
   footerText: 'Prepared by Tr Hein Tay Za for YAO English. Draft for discussion.',
 };
 
+export const ROADMAP_MONTH_NAMES: Record<number, { full: string; short: string }> = {
+  1: { full: 'December', short: 'Dec' },
+  2: { full: 'January', short: 'Jan' },
+  3: { full: 'February', short: 'Feb' },
+  4: { full: 'March', short: 'Mar' },
+  5: { full: 'April', short: 'Apr' },
+  6: { full: 'May', short: 'May' },
+};
+
+export function formatRoadmapMonth(month: number, compact = false): string {
+  const entry = ROADMAP_MONTH_NAMES[month];
+  if (!entry) return `Month ${month}`;
+  return compact ? `Month ${month} · ${entry.short}` : `Month ${month} (${entry.full})`;
+}
+
 export const PAGE_SUMMARIES = {
   home: 'In short: See your next three actions, Tr Hein’s pinned note, and how the team is moving through Month 1 (December).',
   plan: 'In short: Meet your Academic Coordinator, see my 9 main jobs, and read my clear promises to every teacher.',
   roadmap: 'In short: Follow our detailed Month 1 (December) plan week by week, plus our draft roadmap from Month 2 (January) to Month 6 (May).',
   team: 'In short: Get to know every YAO teacher, see who teaches which level, and say hello to your teammates.',
   resources: 'In short: Find, preview, bookmark, and save personal notes on every YAO coursebook, slide deck, and activity.',
-  training: 'In short: Join our twice-monthly training workshops, RSVP in one click, and share a short weekly reflection.',
-  myMonth1: 'In short: Track your Month 1 checklist, complete your New Teacher Welcome Pack & Zoom readiness, submit weekly feedback, and read private observation notes.',
+  training: 'In short: Join our twice-monthly training workshops across December–May, RSVP in one click, and share a short weekly reflection.',
+  myMonth1: 'In short: Track your Month 1 (December) checklist, complete your New Teacher Welcome Pack & Zoom readiness, submit weekly feedback, and read private observation notes.',
   guide: 'In short: Follow our fun 6-step interactive guide bar to master the YAO Teacher Hub in under 5 minutes.',
   meetings: 'In short: Join our Monday Academic Meeting (Monday 4:30 PM MMT) via Zoom, add Monday agenda topics, read takeaways, and book your 1-to-1 chat.',
   voice: 'In short: Tell Tr Hein what support helps you most, search hard student questions, or send an anonymous idea.',
   tools: 'In short: Submit your weekly lesson plan for quick supportive pointers from Tr Hein, or copy & download ready-made YAO forms.',
   goodPractice: 'In short: See the simple, proven ideas from international English schools that guide how YAO supports teachers.',
-  admin: 'In short: Manage the teacher allowlist, review Month 1 team progress, approve resources, and print your one-page report.',
+  admin: 'In short: Manage the teacher allowlist, review Month 1 (December) team progress, approve resources, and print your one-page report.',
 };
 
 export const JARGON_GLOSSARY: Array<{ term: string; explanation: string }> = [
@@ -426,7 +441,7 @@ export const COORDINATOR_JOB_STEPS: CoordinatorJobStep[] = [
     number: 2,
     title: 'Train and support current teachers',
     what: 'Run practical, friendly training based on real needs we see in our classes.',
-    how: 'Lead two workshops a month in Month 1, co-plan tricky lessons together, demonstrate one short part first, and then give you time to practise.',
+    how: 'Lead two workshops a month in Month 1 (December), co-plan tricky lessons together, demonstrate one short part first, and then give you time to practise.',
     expect: 'Short, practical workshops you can actually use in your very next class — never dry theory lectures.',
   },
   {
@@ -491,11 +506,11 @@ export const ROADMAP_MONTH_1_WEEKS = [
   {
     week: 'Week 1',
     title: 'Welcome & Listening',
-    summary: 'Meet every teacher one-to-one (15–20 minutes, with the Founder where possible). Teachers complete their "Get to know me" profile and the Month 1 Needs Survey.',
+    summary: 'Meet every teacher one-to-one (15–20 minutes, with the Founder where possible). Teachers complete their "Get to know me" profile and the Month 1 (December) Needs Survey.',
     deliverables: [
       '1-to-1 welcome meetings with every teacher',
       'Team directory profiles completed',
-      'Month 1 Needs Survey results collected',
+      'Month 1 (December) Needs Survey results collected',
     ],
   },
   {
@@ -669,7 +684,7 @@ STAGE 5 — FEEDBACK & WRAP-UP (5 mins)
     title: 'Weekly Syllabus Tracker',
     purpose: 'Updated weekly so every class at the same level stays paced and materials gaps are caught early.',
     templateText: `YAO ENGLISH — WEEKLY SYLLABUS TRACKER (SAMPLE)
-Level: B2 Group A | Coursebook: Empower B2 | Term: Month 1
+Level: B2 Group A | Coursebook: Empower B2 | Term: Month 1 (December)
 
 Week 1 | Planned: Unit 1A–1B (Character & Present Perfect) | Completed: Unit 1A–1B | Status: On track | Notes: Students loved the job interview roleplay.
 Week 2 | Planned: Unit 1C–1D (Everyday English & Review) | Completed: Unit 1C | Status: 1 lesson behind | Notes: Needed extra 20 mins on listening audio; will catch up in Week 3 warm-up.
@@ -689,7 +704,7 @@ export const GOOD_PRACTICE_CARDS = [
     title: 'Developmental, Not Judgemental, Observation',
     source: 'International ELT Mentoring Standard',
     idea: 'Observations work best when their goal is growth and dialogue — not a score or surprise inspection.',
-    howYaoUsesIt: 'Every Month 1 observation is a friendly baseline with advance notice, private feedback within 2 days, and at most 1–2 agreed actions.',
+    howYaoUsesIt: 'Every Month 1 (December) observation is a friendly baseline with advance notice, private feedback within 2 days, and at most 1–2 agreed actions.',
   },
   {
     title: 'Peer Observation',

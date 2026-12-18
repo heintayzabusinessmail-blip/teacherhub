@@ -77,7 +77,7 @@ export function HomePage({ onNavigate }: HomePageProps) {
     }
     if (!mySurvey) {
       return {
-        label: 'Fill in the short Month 1 Needs Survey (2 mins)',
+        label: 'Fill in the short Month 1 (December) Needs Survey (2 mins)',
         cta: 'Open Needs Survey',
         tab: 'voice' as NavTab,
       };
@@ -107,7 +107,7 @@ export function HomePage({ onNavigate }: HomePageProps) {
       };
     }
     return {
-      label: 'All Month 1 essentials are up to date — explore the Resource Library!',
+      label: 'All Month 1 (December) essentials are up to date — explore the Resource Library!',
       cta: 'Open Library',
       tab: 'resources' as NavTab,
     };
@@ -136,7 +136,7 @@ export function HomePage({ onNavigate }: HomePageProps) {
   }, [teachers, progressConfig]);
 
   const startEditPinned = () => {
-    setPinnedTitle(pinned?.title || 'Welcome to Month 1 at YAO English!');
+    setPinnedTitle(pinned?.title || 'Welcome to Month 1 (December) at YAO English!');
     setPinnedBody(pinned?.body || '');
     setEditingPinned(true);
   };
@@ -273,7 +273,7 @@ export function HomePage({ onNavigate }: HomePageProps) {
           </div>
         ) : (
           <p className="text-sm text-[#5A4A66] dark:text-[#BBAAC9]">
-            No pinned message yet. {isAdmin ? 'Click “Edit note” to welcome the team.' : 'Tr Hein will post our Month 1 welcome note here soon.'}
+            No pinned message yet. {isAdmin ? 'Click “Edit note” to welcome the team.' : 'Tr Hein will post our Month 1 (December) welcome note here soon.'}
           </p>
         )}
       </section>
@@ -305,7 +305,7 @@ export function HomePage({ onNavigate }: HomePageProps) {
                 </>
               ) : (
                 <p className="text-sm text-[#5A4A66] dark:text-[#BBAAC9]">
-                  No training session scheduled yet. Month 1 will have two sessions led by Tr Hein.
+                  No training session scheduled yet. Month 1 (December) will have two sessions led by Tr Hein.
                 </p>
               )}
             </div>
@@ -440,7 +440,7 @@ export function HomePage({ onNavigate }: HomePageProps) {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-bold text-[#1F122B] dark:text-[#F5EEF9]">
-              Month 1 Progress (Whole Team)
+              Month 1 (December) Progress (Whole Team)
             </h2>
             <p className="text-xs text-[#5A4A66] dark:text-[#BBAAC9]">
               {progressConfig?.body ||
@@ -458,7 +458,7 @@ export function HomePage({ onNavigate }: HomePageProps) {
           aria-valuenow={teamProgress.percent}
           aria-valuemin={0}
           aria-valuemax={100}
-          aria-label="Month 1 team progress"
+          aria-label="Month 1 (December) team progress"
         >
           <div
             className="h-full rounded-full bg-gradient-to-r from-[#3B1050] to-[#A8567F] transition-all duration-300"
@@ -469,14 +469,14 @@ export function HomePage({ onNavigate }: HomePageProps) {
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#5A4A66] dark:text-[#BBAAC9]">
           <span className="tabular-nums">
             {teachers.length} teacher profile{teachers.length === 1 ? '' : 's'} active ·{' '}
-            {teamProgress.completedChecks}/{teamProgress.totalChecks} Month 1 checklist steps done
+            {teamProgress.completedChecks}/{teamProgress.totalChecks} Month 1 (December) checklist steps done
           </span>
           <button
             type="button"
             onClick={() => onNavigate('roadmap')}
             className="font-semibold text-[#3B1050] dark:text-[#E2B8D0] hover:underline"
           >
-            See full Month 1 roadmap
+            See full 6-month roadmap (Dec–May)
           </button>
         </div>
       </section>

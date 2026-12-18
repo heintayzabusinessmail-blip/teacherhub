@@ -368,7 +368,7 @@ export function RoadmapPage() {
   return (
     <div className="space-y-8">
       <PageHeader
-        title="6-Month Roadmap (December–May) & Month 1 Curriculum Map"
+        title="6-Month Roadmap (December–May) & Month 1 (December) Curriculum Map"
         inShort={PAGE_SUMMARIES.roadmap}
         action={
           <button
@@ -695,7 +695,7 @@ export function RoadmapPage() {
             <p className="text-xs text-[#5A4A66] dark:text-[#BBAAC9]">
               {isAdmin
                 ? 'Click “Add level” above or load sample data on Home to start mapping A2, B1, B2, and One-to-One.'
-                : 'Tr Hein will publish each level’s curriculum map here during Month 1.'}
+                : 'Tr Hein will publish each level’s curriculum map here during Month 1 (December).'}
             </p>
           </div>
         ) : (

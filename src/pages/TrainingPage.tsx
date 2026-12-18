@@ -26,7 +26,7 @@ import {
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { useHub } from '../context/HubContext';
-import { PAGE_SUMMARIES } from '../content/planContent';
+import { formatRoadmapMonth, PAGE_SUMMARIES } from '../content/planContent';
 import { PageHeader } from '../components/PageHeader';
 import { PageAttachedLinks } from '../components/PageAttachedLinks';
 import {
@@ -200,7 +200,7 @@ export function TrainingPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Teacher Training & 6-Month Topic Calendar"
+        title="Teacher Training & 6-Month Topic Calendar (December–May)"
         inShort={PAGE_SUMMARIES.training}
         action={
           isAdmin && (
@@ -228,7 +228,7 @@ export function TrainingPage() {
                 : 'bg-white dark:bg-[#1F1629] border border-[#E5D9EC] dark:border-[#332442] text-[#3B1050] dark:text-[#E8D5F5]'
             }`}
           >
-            All 6 Months
+            All 6 Months (Dec–May)
           </button>
           {[1, 2, 3, 4, 5, 6].map((m) => (
             <button
@@ -241,7 +241,7 @@ export function TrainingPage() {
                   : 'bg-white dark:bg-[#1F1629] border border-[#E5D9EC] dark:border-[#332442] text-[#3B1050] dark:text-[#E8D5F5]'
               }`}
             >
-              Month {m}
+              {formatRoadmapMonth(m, true)}
             </button>
           ))}
         </div>
@@ -260,8 +260,8 @@ export function TrainingPage() {
             No training sessions scheduled for this filter yet
           </p>
           <p className="text-sm text-[#5A4A66] dark:text-[#BBAAC9]">
-            Month 1 includes two practical workshops led by Tr Hein. Later months are adjusted after
-            our Month 1 review.
+            Month 1 (December) includes two practical workshops led by Tr Hein. Months 2–6
+            (January–May) are adjusted after our Month 1 (December) review.
           </p>
         </div>
       ) : (
@@ -286,7 +286,7 @@ export function TrainingPage() {
                   <div className="space-y-1.5">
                     <p className="text-xs text-[#7A6888] dark:text-[#9D8AAD] tabular-nums">
                       <span className="font-semibold text-[#A8567F] dark:text-[#D98EB3]">
-                        Month {session.month}
+                        {formatRoadmapMonth(session.month)}
                       </span>
                       {' · '}
                       {formatLocalDateTime(session.dateTimeIso)}
@@ -670,7 +670,7 @@ export function TrainingPage() {
               </div>
               <div className="grid sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Month (1–6)</label>
+                  <label className="block text-xs font-semibold mb-1">Month (December–May)</label>
                   <select
                     value={sMonth}
                     onChange={(e) => setSMonth(Number(e.target.value))}
@@ -678,7 +678,7 @@ export function TrainingPage() {
                   >
                     {[1, 2, 3, 4, 5, 6].map((m) => (
                       <option key={m} value={m}>
-                        Month {m}
+                        {formatRoadmapMonth(m)}
                       </option>
                     ))}
                   </select>

@@ -114,7 +114,7 @@ export function MyMonth1Page({ onNavigate }: MyMonth1PageProps) {
     },
     {
       key: 'surveyDone' as const,
-      label: 'Month 1 Needs Survey completed',
+      label: 'Month 1 (December) Needs Survey completed',
       done: Boolean(mySurvey || myProfile?.checklist?.surveyDone),
       actionLabel: mySurvey ? 'Update survey' : 'Fill survey',
       tab: 'voice' as NavTab,
@@ -135,7 +135,7 @@ export function MyMonth1Page({ onNavigate }: MyMonth1PageProps) {
     },
     {
       key: 'trainingAttended' as const,
-      label: 'Month 1 training sessions RSVP’d / attended',
+      label: 'Month 1 (December) training sessions RSVP’d / attended',
       done: Boolean(hasTrainingRsvp || myProfile?.checklist?.trainingAttended),
       actionLabel: 'Open training',
       tab: 'training' as NavTab,
@@ -234,14 +234,14 @@ export function MyMonth1Page({ onNavigate }: MyMonth1PageProps) {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="My Month 1 Personal Space" inShort={PAGE_SUMMARIES.myMonth1} />
+      <PageHeader title="My Month 1 (December) Personal Space" inShort={PAGE_SUMMARIES.myMonth1} />
 
       {/* 1. Month 1 Personal Checklist */}
       <section className="bg-white dark:bg-[#1F1629] rounded-2xl border border-[#E5D9EC] dark:border-[#332442] p-5 sm:p-6 shadow-sm space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-lg font-bold text-[#1F122B] dark:text-[#F5EEF9]">
-              My Month 1 Checklist
+              My Month 1 (December) Checklist
             </h2>
             <p className="text-xs text-[#5A4A66] dark:text-[#BBAAC9]">
               Simple milestones to settle in smoothly — tap any item to mark or open it.

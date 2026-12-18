@@ -262,8 +262,8 @@ const QUICK_CHEAT_SHEET: Array<{
     icon: GraduationCap,
   },
   {
-    scenario: '“I want to read YAO’s 6-month plan & good teaching ideas”',
-    destination: '6-Month Roadmap',
+    scenario: '“I want to read YAO’s 6-month plan (Dec–May) & good teaching ideas”',
+    destination: '6-Month Roadmap (Dec–May)',
     tab: 'roadmap',
     icon: BookOpen,
   },

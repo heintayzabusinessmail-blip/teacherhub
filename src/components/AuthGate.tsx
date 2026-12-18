@@ -147,7 +147,7 @@ export function AuthGate() {
             </div>
             <p className="text-base text-[#5A4A66] dark:text-[#C5B4D4] leading-relaxed">
               Welcome! This hub shows clearly how Tr Hein will support YAO English teachers
-              from Month 1 to Month 6, helps our team get to know each other, and keeps all digital
+              from Month 1 (December) to Month 6 (May), helps our team get to know each other, and keeps all digital
               coursebooks, slides, training, and feedback in one simple place.
             </p>
           </div>

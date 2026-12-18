@@ -806,7 +806,7 @@ export function NotificationBar({ onSelectTab }: NotificationBarProps) {
                     maxLength={160}
                     value={nTitle}
                     onChange={(e) => setNTitle(e.target.value)}
-                    placeholder="Notice title (e.g., Please complete Month 1 Survey by Friday)"
+                    placeholder="Notice title (e.g., Please complete Month 1 (Dec) Survey by Friday)"
                     className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-[#E5D9EC] dark:border-[#332442] bg-white dark:bg-[#1F1629] text-sm"
                   />
                   <textarea
@@ -847,7 +847,7 @@ export function NotificationBar({ onSelectTab }: NotificationBarProps) {
                       <option value="voice">Link to: Teacher Voice &amp; Survey</option>
                       <option value="training">Link to: Training</option>
                       <option value="resources">Link to: Resource Library</option>
-                      <option value="roadmap">Link to: 6-Month Roadmap</option>
+                      <option value="roadmap">Link to: 6-Month Roadmap (Dec–May)</option>
                     </select>
                   </div>
 

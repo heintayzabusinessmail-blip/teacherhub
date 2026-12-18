@@ -122,11 +122,11 @@ export function VoicePage() {
         });
       }
 
-      const surveyTitle = `${payload.teacherName} ${mySurvey ? 'updated' : 'submitted'} the Month 1 Needs Survey`;
+      const surveyTitle = `${payload.teacherName} ${mySurvey ? 'updated' : 'submitted'} the Month 1 (December) Needs Survey`;
       const surveySummary =
         payload.helpTopics.length > 0
           ? `Requested help with: ${payload.helpTopics.slice(0, 6).join(', ')}${payload.feedbackStyle ? `\nPreferred feedback style: ${payload.feedbackStyle}` : ''}${payload.bestTimes ? `\nBest times (MMT): ${payload.bestTimes}` : ''}${payload.ideas ? `\nNotes: ${payload.ideas}` : ''}`
-          : payload.ideas || 'Submitted Month 1 Needs Survey responses.';
+          : payload.ideas || 'Submitted Month 1 (December) Needs Survey responses.';
 
       await notifyAdminOfTeacherAction({
         actorUid: user.uid,
@@ -148,7 +148,7 @@ export function VoicePage() {
         });
       }
 
-      setSurveySavedMsg('Thank you! Your Month 1 Needs Survey is saved.');
+      setSurveySavedMsg('Thank you! Your Month 1 (December) Needs Survey is saved.');
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, `needsSurveys/${user.uid}`);
     } finally {
@@ -285,7 +285,7 @@ export function VoicePage() {
           <div>
             <h2 className="text-xl font-bold text-[#1F122B] dark:text-[#F5EEF9] flex items-center gap-2">
               <ClipboardCheck className="w-5 h-5 text-[#A8567F]" />
-              Month 1 Teacher Needs Survey
+              Month 1 (December) Teacher Needs Survey
             </h2>
             <p className="text-sm text-[#5A4A66] dark:text-[#BBAAC9] mt-0.5">
               Tell Tr Hein what helps you most — your answers directly choose our workshop topics.
@@ -357,7 +357,7 @@ export function VoicePage() {
 
           <div>
             <label className="block text-sm font-semibold text-[#1F122B] dark:text-[#F5EEF9] mb-1">
-              4. Any ideas, requests, or worries for Month 1?
+              4. Any ideas, requests, or worries for Month 1 (December)?
             </label>
             <textarea
               rows={3}

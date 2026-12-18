@@ -71,7 +71,7 @@ const ONLINE_WINDOW_MS = 150_000; // 2.5 mins heartbeat threshold
 const TAB_LABELS: Record<string, string> = {
   home: 'Home',
   plan: 'About & Plan',
-  roadmap: '6-Month Roadmap',
+  roadmap: '6-Month Roadmap (Dec–May)',
   guide: 'How to Use Website',
   meetings: 'Meetings',
   team: 'Meet the Team',
@@ -189,7 +189,7 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
     '2 learners in A2 evening group benefit from slower audio replay and vocabulary recap (coordinated with Student Support Coordinator — no personal student data stored).'
   );
   const [reportNextSteps, setReportNextSteps] = useState(
-    '1. Complete audio & slide gap fixes for B1/B2.\n2. Start brief weekly lesson plan reviews in Month 2.\n3. Schedule Month 2 focus workshops based on Needs Survey.'
+    '1. Complete audio & slide gap fixes for B1/B2.\n2. Start brief weekly lesson plan reviews in Month 2 (January).\n3. Schedule Month 2 (January) focus workshops based on Needs Survey.'
   );
 
   // Seed / Clear Sample Data
@@ -681,12 +681,12 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
               label: `Live Presence (${onlineUsersCount} online)`,
               showOnlineDot: onlineUsersCount > 0,
             },
-            { id: 'my-month-1', label: 'My Month 1' },
+            { id: 'my-month-1', label: 'My Month 1 (Dec)' },
             { id: 'submissions', label: `Teacher Submissions (${totalSubmissionsCount})` },
             { id: 'surveys', label: `Surveys (${allSurveys.length}) & Box (${suggestions.length})` },
             { id: 'slots', label: `1-to-1 Slots (${oneToOneSlots.length})` },
             { id: 'observations', label: `Observations (${observations.length})` },
-            { id: 'report', label: 'One-Page M1 Report' },
+            { id: 'report', label: 'One-Page M1 (Dec) Report' },
           ] as Array<{ id: AdminSubTab; label: string; showOnlineDot?: boolean }>
         ).map((tab) => (
           <button
@@ -2365,7 +2365,7 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
             <div>
               <p className="text-xs font-semibold text-[#A8567F]">One-Page Founder Summary</p>
               <h2 className="text-xl font-bold text-[#1F122B] dark:text-[#F5EEF9]">
-                YAO English — Month 1 Academic Progress Report
+                YAO English — Month 1 (December) Academic Progress Report
               </h2>
             </div>
             <button
@@ -2476,7 +2476,7 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
 
             <div>
               <h3 className="font-bold text-[#3B1050] dark:text-[#E2B8D0] mb-1">
-                Actions & Month 2 Next Steps
+                Actions & Month 2 (January) Next Steps
               </h3>
               <textarea
                 rows={3}

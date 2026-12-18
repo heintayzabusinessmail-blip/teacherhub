@@ -179,7 +179,7 @@ export function WelcomePackSection({ onNavigate }: WelcomePackSectionProps) {
         <div className="space-y-1">
           <p className="text-xs font-bold uppercase tracking-wider text-[#A8567F] dark:text-[#D98EB3] flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5" />
-            Month 1 · Week 3 Deliverable (Job #1)
+            Month 1 (December) · Week 3 Deliverable (Job #1)
           </p>
           <h2 className="text-lg font-bold text-[#1F122B] dark:text-[#F5EEF9]">
             New Teacher Welcome Pack &amp; Zoom Readiness

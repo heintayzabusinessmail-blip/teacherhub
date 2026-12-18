@@ -48,7 +48,7 @@ const ALL_NAV_ITEMS: NavItemDef[] = [
   { id: 'home', label: 'Home', shortLabel: 'Home', icon: Home, group: 'core' },
   { id: 'guide', label: 'How to Use Website', shortLabel: 'Guide', icon: Sparkles, group: 'core' },
   { id: 'plan', label: 'About Me & Our Plan', shortLabel: 'About & Plan', icon: Compass, group: 'core' },
-  { id: 'roadmap', label: '6-Month Roadmap', shortLabel: 'Roadmap', icon: Calendar, group: 'core' },
+  { id: 'roadmap', label: '6-Month Roadmap (Dec–May)', shortLabel: 'Roadmap', icon: Calendar, group: 'core' },
   { id: 'meetings', label: 'Meetings', shortLabel: 'Meetings', icon: CalendarClock, group: 'core' },
   { id: 'team', label: 'Meet the Team', shortLabel: 'Team', icon: Users, group: 'team' },
   { id: 'resources', label: 'Resource Library', shortLabel: 'Library', icon: FolderOpen, group: 'team' },

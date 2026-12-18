@@ -253,14 +253,14 @@ export function downloadMonth1ReportPdf(params: {
   nextSteps: string;
 }) {
   const pdf = new YaoPdfBuilder(
-    'YAO English — Month 1 Academic Progress Report',
+    'YAO English — Month 1 (December) Academic Progress Report',
     'One-Page Founder Summary (Prepared by Tr Hein Tay Za · Zero Student PII)'
   );
 
-  pdf.sectionHeading('1. Month 1 Snapshot Metrics');
+  pdf.sectionHeading('1. Month 1 (December) Snapshot Metrics');
   pdf.bullet(`${params.obsCompleted} / ${params.obsTotal} baseline classes observed`, 'Observations');
   pdf.bullet(`${params.bookedSlots} welcome 1-to-1 chats booked`, '1-to-1 Meetings');
-  pdf.bullet(`${params.workshopsCount} Month 1 training workshops scheduled`, 'Teacher Training');
+  pdf.bullet(`${params.workshopsCount} Month 1 (December) training workshops scheduled`, 'Teacher Training');
   pdf.bullet(`${params.answeredFaqs} answered entries in Shared Teacher FAQ`, 'Shared FAQ');
 
   pdf.sectionHeading('2. Changes Agreed From Observations');
@@ -280,7 +280,7 @@ export function downloadMonth1ReportPdf(params: {
   pdf.sectionHeading('4. Students Needing Support (Group-Level Summary — No Personal Data)');
   pdf.paragraph(params.supportNote || 'No group-level notes entered.');
 
-  pdf.sectionHeading('5. Actions & Month 2 Next Steps');
+  pdf.sectionHeading('5. Actions & Month 2 (January) Next Steps');
   params.nextSteps
     .split('\n')
     .map((line) => line.trim())
