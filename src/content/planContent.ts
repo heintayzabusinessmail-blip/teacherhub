@@ -721,7 +721,7 @@ export const GOOD_PRACTICE_CARDS = [
 export const ADMIN_TARGETS = [
   {
     id: 'obs-monthly',
-    title: 'Observe every teacher at least once a month',
+    title: 'Two visits per teacher each month (two observations each month)',
     detail: 'Planned in rotation with advance notice — developmental baseline in Month 1.',
   },
   {

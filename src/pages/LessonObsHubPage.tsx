@@ -658,7 +658,7 @@ export function LessonObsHubPage({ onNavigate }: LessonObsHubPageProps) {
         <div>
           <SectionLogoTopLeft />
           <h2 className="text-2xl sm:text-3xl font-extrabold text-[#350948] dark:text-[#F5EEF9] leading-snug">
-            How observation works (one visit per teacher each month)
+            How observation works (two visits per teacher each month — two observations each month)
           </h2>
         </div>
 
