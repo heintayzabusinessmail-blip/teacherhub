@@ -381,18 +381,24 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
       );
       if (cleanEmail) {
         const allowId = emailToKey(cleanEmail);
-        await setDoc(
-          doc(db, 'allowlist', allowId),
-          {
+        const existingAllow = allowlist.find((a) => a.id === allowId);
+        if (existingAllow) {
+          await updateDoc(doc(db, 'allowlist', allowId), {
+            role: nextRole,
+            displayName: (targetName || existingAllow.displayName || cleanEmail.split('@')[0] || 'User').slice(0, 120),
+            updatedAt: now,
+          });
+        } else {
+          await setDoc(doc(db, 'allowlist', allowId), {
             email: cleanEmail.slice(0, 200),
             role: nextRole,
             displayName: (targetName || cleanEmail.split('@')[0] || 'User').slice(0, 120),
             addedBy: user.uid,
             isSample: false,
+            createdAt: now,
             updatedAt: now,
-          },
-          { merge: true }
-        );
+          });
+        }
       }
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `users/${targetUid}`);
@@ -405,6 +411,7 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
     e.preventDefault();
     if (!user || !isAdmin || !newEmail.trim()) return;
     setSavingAllow(true);
+    setRevokeNotice('');
     try {
       const cleanEmail = newEmail.trim().toLowerCase();
       const id = emailToKey(cleanEmail);
@@ -419,6 +426,10 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
         createdAt: now,
         updatedAt: now,
       });
+      // If this email was previously blocked, remove the block since admin explicitly approved it
+      if (revokedEmailSet.has(cleanEmail)) {
+        await deleteDoc(doc(db, 'revokedUsers', id)).catch(() => {});
+      }
       // Also update users/{uid}.role immediately if this email already signed in
       const existingUser = mergedUsers.find((u) => u.email.toLowerCase() === cleanEmail);
       if (existingUser) {
@@ -434,6 +445,9 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
           { merge: true }
         );
       }
+      setRevokeNotice(
+        `${cleanEmail} has been added to Approved Emails (${newRole}) and can now sign in.`
+      );
       setNewEmail('');
       setNewName('');
       setNewRole('teacher');
@@ -611,13 +625,23 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
   };
 
   const handleRestoreRevokedUser = async (entry: RevokedUserDoc) => {
-    if (!isAdmin) return;
+    if (!user || !isAdmin) return;
     setRestoringKey(entry.id);
     setRevokeNotice('');
     try {
+      const now = serverTimestamp();
       await deleteDoc(doc(db, 'revokedUsers', entry.id));
+      await setDoc(doc(db, 'allowlist', entry.id), {
+        email: entry.email.toLowerCase().slice(0, 200),
+        role: 'teacher',
+        displayName: (entry.displayName || entry.email.split('@')[0] || 'Teacher').slice(0, 120),
+        addedBy: user.uid,
+        isSample: false,
+        createdAt: now,
+        updatedAt: now,
+      });
       setRevokeNotice(
-        `Access restored for ${entry.displayName} (${entry.email}). They can sign in again.`
+        `Access restored for ${entry.displayName} (${entry.email}) and added back to Approved Emails as a teacher.`
       );
     } catch (err) {
       handleFirestoreError(err, OperationType.DELETE, `revokedUsers/${entry.id}`);
@@ -1870,16 +1894,17 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
             </div>
           </section>
 
-          {/* Pre-invite by email before first sign-in */}
+          {/* Approved Emails (Invite-Only Access) */}
           <section className="bg-white dark:bg-[#1F1629] rounded-2xl border border-[#E5D9EC] dark:border-[#332442] p-5 sm:p-6 shadow-sm space-y-5">
             <div>
               <h3 className="text-base font-bold text-[#1F122B] dark:text-[#F5EEF9] flex items-center gap-2">
                 <UserPlus className="w-4 h-4 text-[#A8567F]" />
-                Pre-Assign Role by Email (Before First Sign-In)
+                Approved Emails — Invite-Only Access ({allowlist.length})
               </h3>
               <p className="text-xs text-[#5A4A66] dark:text-[#BBAAC9] mt-1">
-                New sign-ins default to <strong>viewer</strong>. Add an email here to assign a role before
-                they first sign in.
+                <strong>Unknown emails cannot access this website</strong> even if they have the
+                link. Add a teacher&apos;s Gmail here to allow them in with their assigned role
+                (existing Teachers, Founders, and Admins keep access automatically).
               </p>
             </div>
 

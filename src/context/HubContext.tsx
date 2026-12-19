@@ -66,6 +66,7 @@ interface HubContextValue {
   setNeedsEmailLinkConfirm: (v: boolean) => void;
   isAllowed: boolean;
   isRevoked: boolean;
+  isUnapproved: boolean;
   role: UserRole;
   isPrimaryOwner: boolean;
   isAdmin: boolean;
@@ -133,6 +134,7 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
   const [needsEmailLinkConfirm, setNeedsEmailLinkConfirm] = useState(false);
   const [isAllowed, setIsAllowed] = useState(false);
   const [isRevoked, setIsRevoked] = useState(false);
+  const [isUnapproved, setIsUnapproved] = useState(false);
   const [role, setRole] = useState<UserRole>('viewer');
   const [profileLoaded, setProfileLoaded] = useState(false);
   const [syncError, setSyncError] = useState<Error | null>(null);
@@ -224,10 +226,11 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
       });
   }, []);
 
-  // Auth listener + revocation check + authoritative users/{uid}.role verification & live sync
+  // Auth listener + revocation check + invite-only approval + authoritative users/{uid}.role sync
   useEffect(() => {
     let unsubUserDoc: (() => void) | null = null;
     let unsubRevokedDoc: (() => void) | null = null;
+    let unsubAllowDoc: (() => void) | null = null;
 
     const normalizeRole = (raw: unknown): UserRole => {
       if (raw === 'admin' || raw === 'founder' || raw === 'teacher' || raw === 'viewer') {
@@ -245,10 +248,15 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
         unsubRevokedDoc();
         unsubRevokedDoc = null;
       }
+      if (unsubAllowDoc) {
+        unsubAllowDoc();
+        unsubAllowDoc = null;
+      }
 
       setUser(firebaseUser);
       if (!firebaseUser || !firebaseUser.email) {
         setIsRevoked(false);
+        setIsUnapproved(false);
         setIsAllowed(false);
         setRole('viewer');
         setProfileLoaded(false);
@@ -260,23 +268,74 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
       const isBootstrapOwner = lowerEmail === BOOTSTRAPPED_ADMIN_EMAIL;
       const myKey = emailToKey(lowerEmail);
       const revokedRef = doc(db, 'revokedUsers', myKey);
+      const allowRef = doc(db, 'allowlist', myKey);
       const userRef = doc(db, 'users', firebaseUser.uid);
 
       const initializeUserAccount = async () => {
+        let allowSnapExists = false;
+        let allowPreRole: UserRole = 'viewer';
+
+        if (!isBootstrapOwner) {
+          try {
+            const allowSnap = await getDoc(allowRef);
+            if (allowSnap.exists()) {
+              allowSnapExists = true;
+              allowPreRole = normalizeRole(allowSnap.data().role);
+            }
+          } catch {
+            allowSnapExists = false;
+          }
+        }
+
         const userSnap = await getDoc(userRef);
+        const existingRole = userSnap.exists() ? normalizeRole(userSnap.data().role) : null;
+        const isExistingApprovedRole =
+          existingRole === 'admin' || existingRole === 'founder' || existingRole === 'teacher';
+        const isApproved = isBootstrapOwner || allowSnapExists || isExistingApprovedRole;
+
+        if (!isApproved) {
+          if (unsubUserDoc) {
+            unsubUserDoc();
+            unsubUserDoc = null;
+          }
+          setSyncError(null);
+          setIsRevoked(false);
+          setIsUnapproved(true);
+          setIsAllowed(false);
+          setRole('viewer');
+
+          // Watch allowlist/{myKey}: if Tr Hein adds this email, admit them automatically
+          if (!unsubAllowDoc) {
+            unsubAllowDoc = onSnapshot(
+              allowRef,
+              (snap) => {
+                if (snap.exists()) {
+                  if (unsubAllowDoc) {
+                    unsubAllowDoc();
+                    unsubAllowDoc = null;
+                  }
+                  void initializeUserAccount().catch((admitErr) => {
+                    console.error('Auto-admit verification error:', admitErr);
+                  });
+                }
+              },
+              (err) => {
+                console.warn('Allowlist listener warning:', err);
+              }
+            );
+          }
+          return;
+        }
+
         if (!userSnap.exists()) {
           let initialRole: UserRole = isBootstrapOwner ? 'admin' : 'viewer';
-          if (!isBootstrapOwner) {
-            try {
-              const allowSnap = await getDoc(doc(db, 'allowlist', myKey));
-              if (allowSnap.exists()) {
-                const preRole = normalizeRole(allowSnap.data().role);
-                if (preRole === 'founder' || preRole === 'teacher' || preRole === 'viewer') {
-                  initialRole = preRole;
-                }
-              }
-            } catch {
-              // Default strictly to viewer if allowlist lookup is unavailable
+          if (!isBootstrapOwner && allowSnapExists) {
+            if (
+              allowPreRole === 'founder' ||
+              allowPreRole === 'teacher' ||
+              allowPreRole === 'viewer'
+            ) {
+              initialRole = allowPreRole;
             }
           }
 
@@ -309,6 +368,7 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
         }
 
         setIsRevoked(false);
+        setIsUnapproved(false);
         setIsAllowed(true);
 
         if (unsubUserDoc) {
@@ -345,8 +405,13 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
                   unsubUserDoc();
                   unsubUserDoc = null;
                 }
+                if (unsubAllowDoc) {
+                  unsubAllowDoc();
+                  unsubAllowDoc = null;
+                }
                 setSyncError(null);
                 setIsRevoked(true);
+                setIsUnapproved(false);
                 setIsAllowed(false);
                 setRole('viewer');
               } else if (currentlyBlocked) {
@@ -365,12 +430,14 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
           if (currentlyBlocked) {
             setSyncError(null);
             setIsRevoked(true);
+            setIsUnapproved(false);
             setIsAllowed(false);
             setRole('viewer');
             return;
           }
         } else {
           setIsRevoked(false);
+          setIsUnapproved(false);
         }
 
         await initializeUserAccount();
@@ -378,6 +445,7 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
         console.error('User account verification error:', err);
         if (isBootstrapOwner) {
           setIsRevoked(false);
+          setIsUnapproved(false);
           setIsAllowed(true);
           setRole('admin');
         } else {
@@ -392,6 +460,7 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
     return () => {
       if (unsubUserDoc) unsubUserDoc();
       if (unsubRevokedDoc) unsubRevokedDoc();
+      if (unsubAllowDoc) unsubAllowDoc();
       unsubAuth();
     };
   }, []);
@@ -1330,6 +1399,7 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
     setNeedsEmailLinkConfirm,
     isAllowed,
     isRevoked,
+    isUnapproved,
     role,
     isPrimaryOwner,
     isAdmin,

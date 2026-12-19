@@ -5,7 +5,7 @@ import { signInWithGooglePopup, signOutUser } from '../firebase';
 import { useHub } from '../context/HubContext';
 
 export function AuthGate() {
-  const { user, isAllowed, isRevoked, darkMode, toggleDarkMode } = useHub();
+  const { user, isAllowed, isRevoked, isUnapproved, darkMode, toggleDarkMode } = useHub();
 
   const [busy, setBusy] = useState(false);
   const [slowHint, setSlowHint] = useState(false);
@@ -79,11 +79,21 @@ export function AuthGate() {
           </div>
 
           <div className="space-y-2">
-            <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 mx-auto">
+            <div
+              className={`inline-flex items-center justify-center w-12 h-12 rounded-2xl mx-auto ${
+                isRevoked
+                  ? 'bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400'
+                  : 'bg-[#F4EEF7] dark:bg-[#2C1E38] text-[#A8567F]'
+              }`}
+            >
               <ShieldAlert className="w-6 h-6" />
             </div>
             <h1 className="text-2xl font-bold text-[#1F122B] dark:text-[#F5EEF9]">
-              {isRevoked ? 'Access removed' : 'Access unavailable'}
+              {isRevoked
+                ? 'Access removed'
+                : isUnapproved
+                  ? 'Email not approved'
+                  : 'Access unavailable'}
             </h1>
             <p className="text-sm text-[#5A4A66] dark:text-[#BBAAC9] leading-relaxed">
               {isRevoked ? (
@@ -93,6 +103,13 @@ export function AuthGate() {
                   has been permanently removed from the YAO English Teacher Hub by the administrator.
                   You can no longer open this hub even with the link.
                 </>
+              ) : isUnapproved ? (
+                <>
+                  Your account{' '}
+                  <span className="font-semibold text-[#1F122B] dark:text-white">{user.email}</span>{' '}
+                  is not on the approved list for YAO English Teacher Hub. Only emails added by Tr
+                  Hein can access this website.
+                </>
               ) : (
                 <>
                   Your signed-in account{' '}
@@ -101,9 +118,11 @@ export function AuthGate() {
                 </>
               )}
             </p>
-            {isRevoked && (
+            {(isRevoked || isUnapproved) && (
               <p className="text-xs text-[#7A6A86] dark:text-[#9E8CB0] pt-1">
-                If you believe this was a mistake, please contact Tr Hein directly.
+                {isRevoked
+                  ? 'If you believe this was a mistake, please contact Tr Hein directly.'
+                  : 'Please sign out and sign in with an approved email, or ask Tr Hein to add your email.'}
               </p>
             )}
           </div>
@@ -174,7 +193,7 @@ export function AuthGate() {
           <div className="space-y-1.5">
             <h2 className="text-xl font-bold text-[#1F122B] dark:text-[#F5EEF9]">Sign In</h2>
             <p className="text-sm text-[#5A4A66] dark:text-[#BBAAC9]">
-              Sign in with any Google account to view the hub.
+              Sign in with your approved Google account to open the hub.
             </p>
           </div>
 
@@ -243,9 +262,8 @@ export function AuthGate() {
             </div>
 
             <p className="text-xs text-[#5A4A66] dark:text-[#BBAAC9] leading-relaxed">
-              Anyone signing in with Gmail gets view-only access. Teachers added by Tr Hein can
-              complete their profile and submit surveys and forms; only Tr Hein can edit hub
-              content.
+              This hub is invite-only. Only emails added by Tr Hein can access the website — unknown
+              emails cannot open the hub even if they have the link.
             </p>
           </div>
         </section>
