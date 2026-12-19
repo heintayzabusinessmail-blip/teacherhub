@@ -479,3 +479,13 @@ export interface TeacherFolderPlanDoc {
   createdAt?: Timestamp | null;
   updatedAt?: Timestamp | null;
 }
+
+export interface RevokedUserDoc {
+  id: string; // normalized emailKey
+  email: string;
+  uid: string;
+  displayName: string;
+  reason: string;
+  revokedBy: string;
+  revokedAt?: Timestamp | null;
+}

@@ -40,6 +40,7 @@ import type {
   ObservationDoc,
   OneToOneSlot,
   ResourceItem,
+  RevokedUserDoc,
   SiteLinkDoc,
   SyllabusEntry,
   TeacherFolderDoc,
@@ -64,6 +65,7 @@ interface HubContextValue {
   needsEmailLinkConfirm: boolean;
   setNeedsEmailLinkConfirm: (v: boolean) => void;
   isAllowed: boolean;
+  isRevoked: boolean;
   role: UserRole;
   isPrimaryOwner: boolean;
   isAdmin: boolean;
@@ -111,6 +113,7 @@ interface HubContextValue {
   siteLinks: SiteLinkDoc[];
   users: UserAccountDoc[];
   userPresences: UserPresenceDoc[];
+  revokedUsers: RevokedUserDoc[];
   myTeacherFolder: TeacherFolderDoc | null;
   myTeacherFolderPlans: TeacherFolderPlanDoc[];
   allTeacherFolders: TeacherFolderDoc[];
@@ -129,6 +132,7 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
   const [authLoading, setAuthLoading] = useState(true);
   const [needsEmailLinkConfirm, setNeedsEmailLinkConfirm] = useState(false);
   const [isAllowed, setIsAllowed] = useState(false);
+  const [isRevoked, setIsRevoked] = useState(false);
   const [role, setRole] = useState<UserRole>('viewer');
   const [profileLoaded, setProfileLoaded] = useState(false);
   const [syncError, setSyncError] = useState<Error | null>(null);
@@ -179,6 +183,7 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
   const [rawSiteLinks, setRawSiteLinks] = useState<SiteLinkDoc[]>([]);
   const [users, setUsers] = useState<UserAccountDoc[]>([]);
   const [userPresences, setUserPresences] = useState<UserPresenceDoc[]>([]);
+  const [revokedUsers, setRevokedUsers] = useState<RevokedUserDoc[]>([]);
   const [myTeacherFolder, setMyTeacherFolder] = useState<TeacherFolderDoc | null>(null);
   const [myTeacherFolderPlans, setMyTeacherFolderPlans] = useState<TeacherFolderPlanDoc[]>([]);
   const [allTeacherFolders, setAllTeacherFolders] = useState<TeacherFolderDoc[]>([]);
@@ -219,9 +224,10 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
       });
   }, []);
 
-  // Auth listener + authoritative users/{uid}.role verification & live sync
+  // Auth listener + revocation check + authoritative users/{uid}.role verification & live sync
   useEffect(() => {
     let unsubUserDoc: (() => void) | null = null;
+    let unsubRevokedDoc: (() => void) | null = null;
 
     const normalizeRole = (raw: unknown): UserRole => {
       if (raw === 'admin' || raw === 'founder' || raw === 'teacher' || raw === 'viewer') {
@@ -235,9 +241,14 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
         unsubUserDoc();
         unsubUserDoc = null;
       }
+      if (unsubRevokedDoc) {
+        unsubRevokedDoc();
+        unsubRevokedDoc = null;
+      }
 
       setUser(firebaseUser);
       if (!firebaseUser || !firebaseUser.email) {
+        setIsRevoked(false);
         setIsAllowed(false);
         setRole('viewer');
         setProfileLoaded(false);
@@ -247,15 +258,17 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
 
       const lowerEmail = firebaseUser.email.toLowerCase();
       const isBootstrapOwner = lowerEmail === BOOTSTRAPPED_ADMIN_EMAIL;
+      const myKey = emailToKey(lowerEmail);
+      const revokedRef = doc(db, 'revokedUsers', myKey);
       const userRef = doc(db, 'users', firebaseUser.uid);
 
-      try {
+      const initializeUserAccount = async () => {
         const userSnap = await getDoc(userRef);
         if (!userSnap.exists()) {
           let initialRole: UserRole = isBootstrapOwner ? 'admin' : 'viewer';
           if (!isBootstrapOwner) {
             try {
-              const allowSnap = await getDoc(doc(db, 'allowlist', emailToKey(lowerEmail)));
+              const allowSnap = await getDoc(doc(db, 'allowlist', myKey));
               if (allowSnap.exists()) {
                 const preRole = normalizeRole(allowSnap.data().role);
                 if (preRole === 'founder' || preRole === 'teacher' || preRole === 'viewer') {
@@ -295,8 +308,13 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
           }
         }
 
+        setIsRevoked(false);
         setIsAllowed(true);
 
+        if (unsubUserDoc) {
+          unsubUserDoc();
+          unsubUserDoc = null;
+        }
         // Live listener so admin role changes in Admin portal > Users reflect immediately
         unsubUserDoc = onSnapshot(
           userRef,
@@ -310,10 +328,62 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
             console.warn('User role listener warning:', err);
           }
         );
+      };
+
+      try {
+        if (!isBootstrapOwner) {
+          const revSnap = await getDoc(revokedRef);
+          let currentlyBlocked = revSnap.exists();
+
+          // Live revocation listener: kicks user out immediately if admin blocks them while online
+          unsubRevokedDoc = onSnapshot(
+            revokedRef,
+            (snap) => {
+              if (snap.exists()) {
+                currentlyBlocked = true;
+                if (unsubUserDoc) {
+                  unsubUserDoc();
+                  unsubUserDoc = null;
+                }
+                setSyncError(null);
+                setIsRevoked(true);
+                setIsAllowed(false);
+                setRole('viewer');
+              } else if (currentlyBlocked) {
+                currentlyBlocked = false;
+                setIsRevoked(false);
+                void initializeUserAccount().catch((restoreErr) => {
+                  console.error('Restore access verification error:', restoreErr);
+                });
+              }
+            },
+            (err) => {
+              console.warn('Revocation listener warning:', err);
+            }
+          );
+
+          if (currentlyBlocked) {
+            setSyncError(null);
+            setIsRevoked(true);
+            setIsAllowed(false);
+            setRole('viewer');
+            return;
+          }
+        } else {
+          setIsRevoked(false);
+        }
+
+        await initializeUserAccount();
       } catch (err) {
         console.error('User account verification error:', err);
-        setIsAllowed(true);
-        setRole(isBootstrapOwner ? 'admin' : 'viewer');
+        if (isBootstrapOwner) {
+          setIsRevoked(false);
+          setIsAllowed(true);
+          setRole('admin');
+        } else {
+          setIsAllowed(false);
+          setRole('viewer');
+        }
       } finally {
         setAuthLoading(false);
       }
@@ -321,6 +391,7 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       if (unsubUserDoc) unsubUserDoc();
+      if (unsubRevokedDoc) unsubRevokedDoc();
       unsubAuth();
     };
   }, []);
@@ -407,6 +478,7 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
       setRawSiteLinks([]);
       setUsers([]);
       setUserPresences([]);
+      setRevokedUsers([]);
       setMyTeacherFolder(null);
       setMyTeacherFolderPlans([]);
       setAllTeacherFolders([]);
@@ -849,10 +921,25 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
           (err) => reportSnapshotError(err, OperationType.LIST, 'userPresence')
         )
       );
+      unsubs.push(
+        onSnapshot(
+          collection(db, 'revokedUsers'),
+          (snap) => {
+            const list = snap.docs.map((d) => ({
+              ...(d.data() as RevokedUserDoc),
+              id: d.id,
+            }));
+            list.sort((a, b) => (b.revokedAt?.toMillis?.() ?? 0) - (a.revokedAt?.toMillis?.() ?? 0));
+            setRevokedUsers(list);
+          },
+          (err) => reportSnapshotError(err, OperationType.LIST, 'revokedUsers')
+        )
+      );
     } else {
       setAllWeeklyCheckins([]);
       setUsers([]);
       setUserPresences([]);
+      setRevokedUsers([]);
     }
 
     // 14. Teacher's own Weekly Feedback & Challenges (stored under /teachers/{uid}/weeklyCheckins)
@@ -1242,6 +1329,7 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
     needsEmailLinkConfirm,
     setNeedsEmailLinkConfirm,
     isAllowed,
+    isRevoked,
     role,
     isPrimaryOwner,
     isAdmin,
@@ -1287,6 +1375,7 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
     siteLinks,
     users,
     userPresences,
+    revokedUsers,
     myTeacherFolder,
     myTeacherFolderPlans,
     allTeacherFolders,

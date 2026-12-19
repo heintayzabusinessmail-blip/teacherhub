@@ -40,38 +40,37 @@ service cloud.firestore {
         && request.auth.token.email.lower() == 'heintayzabusinessmail@gmail.com';
     }
 
-    function isAdmin() {
-      return isBootstrappedAdmin()
-        || (
-          isVerified()
-          && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
-        );
+    function isRevoked() {
+      return isVerified()
+        && !isBootstrappedAdmin()
+        && exists(/databases/$(database)/documents/revokedUsers/$(myEmailKey()));
     }
 
     function isAllowedUser() {
-      return isVerified();
+      return isVerified() && !isRevoked();
+    }
+
+    function hasUserRole(roles) {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in roles;
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin()
+        || (isAllowedUser() && hasUserRole(['admin']));
     }
 
     function isInteractiveUser() {
-      return isAdmin()
-        || (
-          isVerified()
-          && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'teacher'
-        );
+      return isBootstrappedAdmin()
+        || (isAllowedUser() && hasUserRole(['admin', 'teacher']));
     }
 
     function isFounder() {
-      return isVerified()
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'founder';
+      return isAllowedUser() && hasUserRole(['founder']);
     }
 
     function isTeacher() {
-      return isVerified()
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'teacher';
+      return isAllowedUser() && hasUserRole(['teacher']);
     }
 
     function isValidString(val, minLen, maxLen) {
@@ -763,13 +762,24 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidRevokedUser(data) {
+      return data.keys().hasAll(['email', 'uid', 'displayName', 'reason', 'revokedBy', 'revokedAt'])
+        && data.keys().hasOnly(['email', 'uid', 'displayName', 'reason', 'revokedBy', 'revokedAt'])
+        && isValidString(data.email, 5, 200)
+        && isValidString(data.uid, 0, 128)
+        && isValidString(data.displayName, 1, 120)
+        && isValidString(data.reason, 0, 300)
+        && isValidString(data.revokedBy, 1, 120)
+        && data.revokedAt is timestamp;
+    }
+
     // =========================================================================
     // Collection Match Blocks (All Collections Secured)
     // =========================================================================
 
     // 1. Allowlist (Contains PII: email — strictly isolated; ONLY admin can manage pre-invited roles)
     match /allowlist/{entryId} {
-      allow get: if isVerified() && isValidId(entryId) && (entryId == myEmailKey() || isAdmin());
+      allow get: if isAllowedUser() && isValidId(entryId) && (entryId == myEmailKey() || isAdmin());
       allow list: if isAdmin();
       allow create: if isAdmin() && isValidId(entryId)
         && isValidAllowlistEntry(incoming())
@@ -799,10 +809,16 @@ service cloud.firestore {
 
       // 2b. Private Weekly Feedback & Challenges stored under each teacher's profile (Master Gate)
       match /weeklyCheckins/{checkinId} {
-        allow get: if isValidId(uid) && isValidId(checkinId)
-          && (isAdmin() || (isInteractiveUser() && uid == request.auth.uid && (resource == null || existing().uid == request.auth.uid)));
-        allow list: if isAdmin()
-          || (isInteractiveUser() && uid == request.auth.uid && resource.data.uid == request.auth.uid);
+        allow get: if isValidId(uid) && isValidId(checkinId) && isAllowedUser() && (
+          isBootstrappedAdmin()
+          || (uid == request.auth.uid && (resource == null || existing().uid == request.auth.uid) && hasUserRole(['admin', 'teacher']))
+          || hasUserRole(['admin'])
+        );
+        allow list: if isAllowedUser() && (
+          isBootstrappedAdmin()
+          || (uid == request.auth.uid && resource.data.uid == request.auth.uid && hasUserRole(['admin', 'teacher']))
+          || hasUserRole(['admin'])
+        );
         allow create: if isInteractiveUser() && isValidId(uid) && isValidId(checkinId)
           && exists(/databases/$(database)/documents/teachers/$(uid))
           && isValidWeeklyCheckin(incoming())
@@ -821,10 +837,16 @@ service cloud.firestore {
 
       // 2c. Private New Teacher Welcome Pack & Zoom Readiness Progress (Master Gate)
       match /welcomeProgress/{docId} {
-        allow get: if isValidId(uid) && isValidId(docId)
-          && (isAdmin() || (isInteractiveUser() && uid == request.auth.uid && (resource == null || existing().uid == request.auth.uid)));
-        allow list: if isAdmin()
-          || (isInteractiveUser() && uid == request.auth.uid && resource.data.uid == request.auth.uid);
+        allow get: if isValidId(uid) && isValidId(docId) && isAllowedUser() && (
+          isBootstrappedAdmin()
+          || (uid == request.auth.uid && (resource == null || existing().uid == request.auth.uid) && hasUserRole(['admin', 'teacher']))
+          || hasUserRole(['admin'])
+        );
+        allow list: if isAllowedUser() && (
+          isBootstrappedAdmin()
+          || (uid == request.auth.uid && resource.data.uid == request.auth.uid && hasUserRole(['admin', 'teacher']))
+          || hasUserRole(['admin'])
+        );
         allow create: if isInteractiveUser() && isValidId(uid) && isValidId(docId)
           && exists(/databases/$(database)/documents/teachers/$(uid))
           && isValidWelcomeProgress(incoming())
@@ -919,9 +941,9 @@ service cloud.firestore {
     // 7. Resource Library
     match /resources/{resourceId} {
       allow get: if isAllowedUser() && isValidId(resourceId)
-        && (isAdmin() || existing().approved == true || existing().addedByUid == request.auth.uid);
-      allow list: if isAdmin()
-        || (isAllowedUser() && (resource.data.approved == true || resource.data.addedByUid == request.auth.uid));
+        && (existing().approved == true || existing().addedByUid == request.auth.uid || isBootstrappedAdmin() || hasUserRole(['admin']));
+      allow list: if isAllowedUser()
+        && (resource.data.approved == true || resource.data.addedByUid == request.auth.uid || isBootstrappedAdmin() || hasUserRole(['admin']));
       allow create: if isInteractiveUser() && isValidId(resourceId)
         && isValidResourceItem(incoming())
         && incoming().createdAt == request.time
@@ -955,8 +977,9 @@ service cloud.firestore {
     // 8. Personal Teacher Resource States (Private bookmarks, ratings, notes)
     match /teacherResourceStates/{stateId} {
       allow get: if isAllowedUser() && isValidId(stateId)
-        && (isAdmin() || existing().uid == request.auth.uid);
-      allow list: if isAdmin() || (isAllowedUser() && resource.data.uid == request.auth.uid);
+        && (existing().uid == request.auth.uid || isBootstrappedAdmin() || hasUserRole(['admin']));
+      allow list: if isAllowedUser()
+        && (resource.data.uid == request.auth.uid || isBootstrappedAdmin() || hasUserRole(['admin']));
       allow create: if isInteractiveUser() && isValidId(stateId)
         && isValidTeacherResourceState(incoming())
         && incoming().uid == request.auth.uid
@@ -1062,33 +1085,32 @@ service cloud.firestore {
 
     // 12. Private Observations & Feedback (Strictly owner teacher + Admins ONLY)
     match /observations/{obsId} {
-      allow get: if isValidId(obsId) && (
-        isAdmin()
-        || (
-          isInteractiveUser()
-          && (existing().teacherUid == request.auth.uid || existing().teacherEmailKey == myEmailKey())
-        )
+      allow get: if isValidId(obsId) && isAllowedUser() && (
+        isBootstrappedAdmin()
+        || ((existing().teacherUid == request.auth.uid || existing().teacherEmailKey == myEmailKey()) && hasUserRole(['admin', 'teacher']))
+        || hasUserRole(['admin'])
       );
-      allow list: if isAdmin()
-        || (
-          isInteractiveUser()
-          && (resource.data.teacherUid == request.auth.uid || resource.data.teacherEmailKey == myEmailKey())
-        );
+      allow list: if isAllowedUser() && (
+        isBootstrappedAdmin()
+        || ((resource.data.teacherUid == request.auth.uid || resource.data.teacherEmailKey == myEmailKey()) && hasUserRole(['admin', 'teacher']))
+        || hasUserRole(['admin'])
+      );
       allow create: if isAdmin() && isValidId(obsId)
         && isValidObservation(incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
-      allow update: if isValidId(obsId)
+      allow update: if isValidId(obsId) && isAllowedUser()
         && isValidObservation(incoming())
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          isAdmin()
+          isBootstrappedAdmin()
+          || hasUserRole(['admin'])
           || (
-            isInteractiveUser()
-            && existing().status != 'completed'
+            existing().status != 'completed'
             && (existing().teacherUid == request.auth.uid || existing().teacherEmailKey == myEmailKey())
             && incoming().diff(existing()).affectedKeys().hasOnly(['teacherReply', 'updatedAt'])
+            && hasUserRole(['teacher'])
           )
         );
       allow delete: if isAdmin() && isValidId(obsId);
@@ -1096,8 +1118,16 @@ service cloud.firestore {
 
     // 13. Month 1 Needs Survey (Owner + Admins)
     match /needsSurveys/{uid} {
-      allow get: if isValidId(uid) && (isAdmin() || (isInteractiveUser() && uid == request.auth.uid));
-      allow list: if isAdmin() || (isInteractiveUser() && resource.data.uid == request.auth.uid);
+      allow get: if isValidId(uid) && isAllowedUser() && (
+        isBootstrappedAdmin()
+        || (uid == request.auth.uid && hasUserRole(['admin', 'teacher']))
+        || hasUserRole(['admin'])
+      );
+      allow list: if isAllowedUser() && (
+        isBootstrappedAdmin()
+        || (resource.data.uid == request.auth.uid && hasUserRole(['admin', 'teacher']))
+        || hasUserRole(['admin'])
+      );
       allow create: if isInteractiveUser() && isValidId(uid)
         && isValidNeedsSurvey(incoming())
         && incoming().createdAt == request.time
@@ -1168,16 +1198,20 @@ service cloud.firestore {
 
     // 17. Hub Notifications (Teacher submission alerts for Admins + Important Notices & Personal Reminders from Admin)
     match /notifications/{notifId} {
-      allow get: if isValidId(notifId) && (
-        isAdmin()
-        || (isInteractiveUser() && existing().audience in ['all', 'teachers'])
-        || (isInteractiveUser() && existing().audience == 'user' && existing().targetUid == request.auth.uid)
-        || (isAllowedUser() && existing().audience == 'all')
+      allow get: if isValidId(notifId) && isAllowedUser() && (
+        existing().audience == 'all'
+        || isBootstrappedAdmin()
+        || (existing().audience == 'teachers' && hasUserRole(['admin', 'teacher']))
+        || (existing().audience == 'user' && existing().targetUid == request.auth.uid && hasUserRole(['admin', 'teacher']))
+        || hasUserRole(['admin'])
       );
-      allow list: if isAdmin()
-        || (isInteractiveUser() && resource.data.audience == 'teachers')
-        || (isInteractiveUser() && resource.data.audience == 'user' && resource.data.targetUid == request.auth.uid)
-        || (isAllowedUser() && resource.data.audience == 'all');
+      allow list: if isAllowedUser() && (
+        resource.data.audience == 'all'
+        || isBootstrappedAdmin()
+        || (resource.data.audience == 'teachers' && hasUserRole(['admin', 'teacher']))
+        || (resource.data.audience == 'user' && resource.data.targetUid == request.auth.uid && hasUserRole(['admin', 'teacher']))
+        || hasUserRole(['admin'])
+      );
       allow create: if isInteractiveUser() && isValidId(notifId)
         && isValidNotification(incoming())
         && incoming().createdAt == request.time
@@ -1271,10 +1305,16 @@ service cloud.firestore {
 
     // 23. Weekly Lesson Plan Submissions & Coordinator Feedback (Private to submitting teacher + Admin)
     match /lessonPlans/{planId} {
-      allow get: if isValidId(planId)
-        && (isAdmin() || (isInteractiveUser() && existing().teacherUid == request.auth.uid));
-      allow list: if isAdmin()
-        || (isInteractiveUser() && resource.data.teacherUid == request.auth.uid);
+      allow get: if isValidId(planId) && isAllowedUser() && (
+        isBootstrappedAdmin()
+        || (existing().teacherUid == request.auth.uid && hasUserRole(['admin', 'teacher']))
+        || hasUserRole(['admin'])
+      );
+      allow list: if isAllowedUser() && (
+        isBootstrappedAdmin()
+        || (resource.data.teacherUid == request.auth.uid && hasUserRole(['admin', 'teacher']))
+        || hasUserRole(['admin'])
+      );
       allow create: if isInteractiveUser() && isValidId(planId)
         && isValidLessonPlan(incoming())
         && incoming().createdAt == request.time
@@ -1299,9 +1339,9 @@ service cloud.firestore {
     // 24. Registered Signed-In Users & Live Online Presence (Contains PII: email — strictly self + Admin ONLY)
     match /userPresence/{uid} {
       allow get: if isValidId(uid)
-        && (isAdmin() || (isVerified() && uid == request.auth.uid));
+        && (isAdmin() || (isAllowedUser() && uid == request.auth.uid));
       allow list: if isAdmin();
-      allow create: if isVerified() && isValidId(uid)
+      allow create: if isAllowedUser() && isValidId(uid)
         && uid == request.auth.uid
         && isValidUserPresence(incoming())
         && incoming().uid == request.auth.uid
@@ -1309,7 +1349,7 @@ service cloud.firestore {
         && (isAdmin() || incoming().role == 'viewer')
         && incoming().firstSignedInAt == request.time
         && incoming().lastSeenAt == request.time;
-      allow update: if isVerified() && isValidId(uid)
+      allow update: if isAllowedUser() && isValidId(uid)
         && uid == request.auth.uid
         && isValidUserPresence(incoming())
         && incoming().uid == existing().uid
@@ -1345,9 +1385,9 @@ service cloud.firestore {
     // Contains PII (email): strictly self + admin readable. ONLY admin can change any role.
     match /users/{uid} {
       allow get: if isValidId(uid)
-        && (isAdmin() || (isVerified() && uid == request.auth.uid));
+        && (isAdmin() || (isAllowedUser() && uid == request.auth.uid));
       allow list: if isAdmin();
-      allow create: if isVerified() && isValidId(uid)
+      allow create: if isAllowedUser() && isValidId(uid)
         && isValidUserAccount(incoming())
         && incoming().uid == uid
         && incoming().createdAt == request.time
@@ -1367,7 +1407,7 @@ service cloud.firestore {
             )
           )
         );
-      allow update: if isVerified() && isValidId(uid)
+      allow update: if isAllowedUser() && isValidId(uid)
         && isValidUserAccount(incoming())
         && incoming().uid == existing().uid
         && incoming().email == existing().email
@@ -1404,30 +1444,40 @@ service cloud.firestore {
 
     // 28. Private Teacher Lesson Plan Folders (Owner teacher r/w own only; Founder read-only all; Admin full access; Viewers & other teachers denied)
     match /teacherFolders/{teacherUid} {
-      allow get: if isValidId(teacherUid)
-        && (isAdmin() || isFounder() || (isTeacher() && teacherUid == request.auth.uid));
-      allow list: if isAdmin()
-        || isFounder()
-        || (isTeacher() && resource.data.uid == request.auth.uid);
-      allow create: if isValidId(teacherUid)
+      allow get: if isValidId(teacherUid) && isAllowedUser() && (
+        isBootstrappedAdmin()
+        || (teacherUid == request.auth.uid && hasUserRole(['admin', 'founder', 'teacher']))
+        || hasUserRole(['admin', 'founder'])
+      );
+      allow list: if isAllowedUser() && (
+        isBootstrappedAdmin()
+        || (resource.data.uid == request.auth.uid && hasUserRole(['admin', 'founder', 'teacher']))
+        || hasUserRole(['admin', 'founder'])
+      );
+      allow create: if isValidId(teacherUid) && isAllowedUser()
         && isValidTeacherFolder(incoming())
         && incoming().uid == teacherUid
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
-        && (isAdmin() || (isTeacher() && teacherUid == request.auth.uid));
-      allow update: if isValidId(teacherUid)
+        && (
+          isBootstrappedAdmin()
+          || (teacherUid == request.auth.uid && hasUserRole(['admin', 'teacher']))
+          || hasUserRole(['admin'])
+        );
+      allow update: if isValidId(teacherUid) && isAllowedUser()
         && isValidTeacherFolder(incoming())
         && incoming().uid == existing().uid
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          isAdmin()
+          isBootstrappedAdmin()
+          || hasUserRole(['admin'])
           || (
-            isTeacher()
-            && teacherUid == request.auth.uid
+            teacherUid == request.auth.uid
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'name', 'levelsTaught', 'updatedAt'
             ])
+            && hasUserRole(['teacher'])
           )
         );
       allow delete: if isValidId(teacherUid) && isAdmin();
@@ -1435,15 +1485,17 @@ service cloud.firestore {
       // 28a. Teacher Lesson Plans inside teacherFolders/{teacherUid}/plans/{planId}
       // Teachers can create plans, edit/delete ONLY while status == 'submitted', and reply once feedback_sent, but NEVER write feedback.
       match /plans/{planId} {
-        allow get: if isValidId(teacherUid) && isValidId(planId)
-          && (isAdmin() || isFounder() || (isTeacher() && teacherUid == request.auth.uid));
-        allow list: if isValidId(teacherUid)
-          && (
-            isAdmin()
-            || isFounder()
-            || (isTeacher() && teacherUid == request.auth.uid && resource.data.teacherUid == request.auth.uid)
-          );
-        allow create: if isValidId(teacherUid) && isValidId(planId)
+        allow get: if isValidId(teacherUid) && isValidId(planId) && isAllowedUser() && (
+          isBootstrappedAdmin()
+          || (teacherUid == request.auth.uid && hasUserRole(['admin', 'founder', 'teacher']))
+          || hasUserRole(['admin', 'founder'])
+        );
+        allow list: if isValidId(teacherUid) && isAllowedUser() && (
+          isBootstrappedAdmin()
+          || (teacherUid == request.auth.uid && resource.data.teacherUid == request.auth.uid && hasUserRole(['admin', 'founder', 'teacher']))
+          || hasUserRole(['admin', 'founder'])
+        );
+        allow create: if isValidId(teacherUid) && isValidId(planId) && isAllowedUser()
           && isValidTeacherFolderPlan(incoming())
           && isValidRequiredHttpsUrl(incoming().fileUrl, 800)
           && incoming().teacherUid == teacherUid
@@ -1451,10 +1503,10 @@ service cloud.firestore {
           && incoming().updatedAt == request.time
           && exists(/databases/$(database)/documents/teacherFolders/$(teacherUid))
           && (
-            isAdmin()
+            isBootstrappedAdmin()
+            || hasUserRole(['admin'])
             || (
-              isTeacher()
-              && teacherUid == request.auth.uid
+              teacherUid == request.auth.uid
               && incoming().status == 'submitted'
               && incoming().feedback == ''
               && (!('feedbackLink' in incoming()) || incoming().feedbackLink == '')
@@ -1463,66 +1515,73 @@ service cloud.firestore {
               && incoming().feedbackAt == null
               && incoming().teacherReply == ''
               && incoming().repliedAt == null
+              && hasUserRole(['teacher'])
             )
           );
-        allow update: if isValidId(teacherUid) && isValidId(planId)
+        allow update: if isValidId(teacherUid) && isValidId(planId) && isAllowedUser()
           && isValidTeacherFolderPlan(incoming())
           && incoming().teacherUid == existing().teacherUid
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
           && exists(/databases/$(database)/documents/teacherFolders/$(teacherUid))
           && (
-            isAdmin()
+            isBootstrappedAdmin()
+            || hasUserRole(['admin'])
             || (
-              // Action 1: Teacher edits own plan ONLY while status == 'submitted' (never touches feedback)
-              isTeacher()
-              && teacherUid == request.auth.uid
-              && existing().status == 'submitted'
-              && incoming().status == 'submitted'
-              && isValidRequiredHttpsUrl(incoming().fileUrl, 800)
-              && incoming().feedback == existing().feedback
-              && incoming().feedbackBy == existing().feedbackBy
-              && incoming().feedbackAt == existing().feedbackAt
-              && incoming().teacherReply == existing().teacherReply
-              && incoming().repliedAt == existing().repliedAt
-              && incoming().diff(existing()).affectedKeys().hasOnly([
-                'teacherName', 'level', 'lesson', 'classDate', 'framework',
-                'mainAim', 'smallerAims', 'targetLanguage', 'stages',
-                'anticipatedProblems', 'homework', 'question',
-                'fileUrl', 'fileName', 'updatedAt'
-              ])
-            )
-            || (
-              // Action 2: Teacher saves My reply ONLY after feedback is sent (never touches plan or feedback)
-              isTeacher()
-              && teacherUid == request.auth.uid
-              && existing().status == 'feedback_sent'
-              && incoming().status == 'feedback_sent'
-              && incoming().feedback == existing().feedback
-              && incoming().feedbackBy == existing().feedbackBy
-              && incoming().feedbackAt == existing().feedbackAt
-              && incoming().repliedAt == request.time
-              && incoming().diff(existing()).affectedKeys().hasOnly([
-                'teacherReply', 'repliedAt', 'updatedAt'
-              ])
+              teacherUid == request.auth.uid
+              && hasUserRole(['teacher'])
+              && (
+                (
+                  // Action 1: Teacher edits own plan ONLY while status == 'submitted' (never touches feedback)
+                  existing().status == 'submitted'
+                  && incoming().status == 'submitted'
+                  && isValidRequiredHttpsUrl(incoming().fileUrl, 800)
+                  && incoming().feedback == existing().feedback
+                  && incoming().feedbackBy == existing().feedbackBy
+                  && incoming().feedbackAt == existing().feedbackAt
+                  && incoming().teacherReply == existing().teacherReply
+                  && incoming().repliedAt == existing().repliedAt
+                  && incoming().diff(existing()).affectedKeys().hasOnly([
+                    'teacherName', 'level', 'lesson', 'classDate', 'framework',
+                    'mainAim', 'smallerAims', 'targetLanguage', 'stages',
+                    'anticipatedProblems', 'homework', 'question',
+                    'fileUrl', 'fileName', 'updatedAt'
+                  ])
+                )
+                || (
+                  // Action 2: Teacher saves My reply ONLY after feedback is sent (never touches plan or feedback)
+                  existing().status == 'feedback_sent'
+                  && incoming().status == 'feedback_sent'
+                  && incoming().feedback == existing().feedback
+                  && incoming().feedbackBy == existing().feedbackBy
+                  && incoming().feedbackAt == existing().feedbackAt
+                  && incoming().repliedAt == request.time
+                  && incoming().diff(existing()).affectedKeys().hasOnly([
+                    'teacherReply', 'repliedAt', 'updatedAt'
+                  ])
+                )
+              )
             )
           );
-        allow delete: if isValidId(teacherUid) && isValidId(planId)
+        allow delete: if isValidId(teacherUid) && isValidId(planId) && isAllowedUser()
           && (
-            isAdmin()
-            || (isTeacher() && teacherUid == request.auth.uid && existing().status == 'submitted')
+            isBootstrappedAdmin()
+            || hasUserRole(['admin'])
+            || (teacherUid == request.auth.uid && existing().status == 'submitted' && hasUserRole(['teacher']))
           );
 
         // 28b. Admin-only feedback subcollection (teachers can read own, never write)
         match /feedback/{feedbackId} {
-          allow get: if isValidId(teacherUid) && isValidId(planId) && isValidId(feedbackId)
-            && (isAdmin() || isFounder() || (isTeacher() && teacherUid == request.auth.uid));
-          allow list: if isValidId(teacherUid) && isValidId(planId)
-            && (
-              isAdmin()
-              || isFounder()
-              || (isTeacher() && teacherUid == request.auth.uid && resource.data.teacherUid == request.auth.uid)
-            );
+          allow get: if isValidId(teacherUid) && isValidId(planId) && isValidId(feedbackId) && isAllowedUser() && (
+            isBootstrappedAdmin()
+            || (teacherUid == request.auth.uid && hasUserRole(['admin', 'founder', 'teacher']))
+            || hasUserRole(['admin', 'founder'])
+          );
+          allow list: if isValidId(teacherUid) && isValidId(planId) && isAllowedUser() && (
+            isBootstrappedAdmin()
+            || (teacherUid == request.auth.uid && resource.data.teacherUid == request.auth.uid && hasUserRole(['admin', 'founder', 'teacher']))
+            || hasUserRole(['admin', 'founder'])
+          );
           allow create: if isAdmin() && isValidId(teacherUid) && isValidId(planId) && isValidId(feedbackId)
             && isValidTeacherPlanFeedback(incoming())
             && incoming().teacherUid == teacherUid
@@ -1543,8 +1602,24 @@ service cloud.firestore {
 
     // 29. Admin & Founder collectionGroup read for teacherFolders/{teacherUid}/plans
     match /{path=**}/plans/{planId} {
-      allow get: if isValidId(planId) && (isAdmin() || isFounder());
-      allow list: if isAdmin() || isFounder();
+      allow get: if isValidId(planId) && isAllowedUser() && (isBootstrappedAdmin() || hasUserRole(['admin', 'founder']));
+      allow list: if isAllowedUser() && (isBootstrappedAdmin() || hasUserRole(['admin', 'founder']));
+    }
+
+    // 30. Permanently Revoked / Blocked Users (PII-isolated: self can ONLY check own emailKey; ONLY admin can list/write/delete)
+    match /revokedUsers/{emailKey} {
+      allow get: if isVerified() && isValidId(emailKey) && (emailKey == myEmailKey() || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(emailKey)
+        && emailKey != 'heintayzabusinessmail_gmail_com'
+        && isValidRevokedUser(incoming())
+        && incoming().revokedAt == request.time;
+      allow update: if isAdmin() && isValidId(emailKey)
+        && emailKey != 'heintayzabusinessmail_gmail_com'
+        && isValidRevokedUser(incoming())
+        && incoming().email == existing().email
+        && incoming().revokedAt == request.time;
+      allow delete: if isAdmin() && isValidId(emailKey);
     }
   }
 }

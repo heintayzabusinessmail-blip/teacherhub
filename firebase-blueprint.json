@@ -827,6 +827,20 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["teacherUid", "planId", "authorUid", "authorName", "body", "createdAt", "updatedAt"]
+    },
+    "RevokedUser": {
+      "title": "RevokedUser",
+      "description": "Permanently blocked user email (keyed by normalized emailKey). Denies all hub access and Firestore reads/writes even if the user still has the link.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 200 },
+        "uid": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "reason": { "type": "string", "maxLength": 300 },
+        "revokedBy": { "type": "string", "maxLength": 120 },
+        "revokedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "uid", "displayName", "reason", "revokedBy", "revokedAt"]
     }
   },
   "firestore": {
@@ -957,6 +971,10 @@
     "/teacherFolders/{teacherUid}/plans/{planId}/feedback/{feedbackId}": {
       "schema": { "$ref": "#/entities/TeacherPlanFeedback" },
       "description": "Admin-written feedback records for a teacher lesson plan; teachers can never write feedback."
+    },
+    "/revokedUsers/{emailKey}": {
+      "schema": { "$ref": "#/entities/RevokedUser" },
+      "description": "Permanently blocked emails that are denied all hub access and Firestore reads/writes."
     }
   }
 }

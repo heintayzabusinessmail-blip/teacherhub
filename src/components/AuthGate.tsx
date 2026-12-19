@@ -5,7 +5,7 @@ import { signInWithGooglePopup, signOutUser } from '../firebase';
 import { useHub } from '../context/HubContext';
 
 export function AuthGate() {
-  const { user, isAllowed, darkMode, toggleDarkMode } = useHub();
+  const { user, isAllowed, isRevoked, darkMode, toggleDarkMode } = useHub();
 
   const [busy, setBusy] = useState(false);
   const [slowHint, setSlowHint] = useState(false);
@@ -79,17 +79,33 @@ export function AuthGate() {
           </div>
 
           <div className="space-y-2">
-            <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-[#F4EEF7] dark:bg-[#2C1E38] text-[#A8567F] mx-auto">
+            <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 mx-auto">
               <ShieldAlert className="w-6 h-6" />
             </div>
             <h1 className="text-2xl font-bold text-[#1F122B] dark:text-[#F5EEF9]">
-              Access unavailable
+              {isRevoked ? 'Access removed' : 'Access unavailable'}
             </h1>
             <p className="text-sm text-[#5A4A66] dark:text-[#BBAAC9] leading-relaxed">
-              Your signed-in account{' '}
-              <span className="font-semibold text-[#1F122B] dark:text-white">{user.email}</span>{' '}
-              could not be opened right now.
+              {isRevoked ? (
+                <>
+                  Your account{' '}
+                  <span className="font-semibold text-[#1F122B] dark:text-white">{user.email}</span>{' '}
+                  has been permanently removed from the YAO English Teacher Hub by the administrator.
+                  You can no longer open this hub even with the link.
+                </>
+              ) : (
+                <>
+                  Your signed-in account{' '}
+                  <span className="font-semibold text-[#1F122B] dark:text-white">{user.email}</span>{' '}
+                  could not be opened right now.
+                </>
+              )}
             </p>
+            {isRevoked && (
+              <p className="text-xs text-[#7A6A86] dark:text-[#9E8CB0] pt-1">
+                If you believe this was a mistake, please contact Tr Hein directly.
+              </p>
+            )}
           </div>
 
           <button
@@ -98,7 +114,7 @@ export function AuthGate() {
             className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#3B1050] hover:bg-[#4E1869] text-white text-sm font-semibold transition-colors"
           >
             <LogOut className="w-4 h-4" />
-            Sign out and try another account
+            {isRevoked ? 'Sign out' : 'Sign out and try another account'}
           </button>
         </main>
 

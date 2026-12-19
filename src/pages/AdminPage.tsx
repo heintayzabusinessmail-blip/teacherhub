@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
+  Ban,
   BarChart3,
   BellRing,
   CalendarPlus,
@@ -16,13 +17,16 @@ import {
   Link2,
   MessageSquare,
   Plus,
+  RotateCcw,
   Shield,
   Target,
   Trash2,
   UserCheck,
   UserPlus,
   Users,
+  UserX,
   Video,
+  X,
 } from 'lucide-react';
 import {
   addDoc,
@@ -60,7 +64,14 @@ import { downloadMonth1ReportPdf } from '../utils/pdfExport';
 import { clearAllSampleData, seedFictionalSampleData } from '../utils/seedData';
 import { MyMonth1Page } from './MyMonth1Page';
 import { AdminTeacherFoldersTab } from '../components/AdminTeacherFoldersTab';
-import type { NavTab, ObservationDoc, SiteLinkDoc, UserPresenceDoc, UserRole } from '../types';
+import type {
+  NavTab,
+  ObservationDoc,
+  RevokedUserDoc,
+  SiteLinkDoc,
+  UserPresenceDoc,
+  UserRole,
+} from '../types';
 
 interface AdminPageProps {
   onNavigate: (tab: NavTab) => void;
@@ -133,6 +144,7 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
     syllabusEntries,
     allWeeklyCheckins,
     userPresences,
+    revokedUsers,
     allTeacherFolderPlans,
     hasSampleData,
   } = useHub();
@@ -141,6 +153,23 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [promotingEmail, setPromotingEmail] = useState<string | null>(null);
   const [updatingUserUid, setUpdatingUserUid] = useState<string | null>(null);
+
+  // Permanent removal & blocking state
+  const [confirmRevokeTarget, setConfirmRevokeTarget] = useState<{
+    uid: string;
+    email: string;
+    displayName: string;
+  } | null>(null);
+  const [revokeReason, setRevokeReason] = useState('Dropped out / no longer teaching at YAO');
+  const [revokingBusy, setRevokingBusy] = useState(false);
+  const [revokeNotice, setRevokeNotice] = useState('');
+  const [blockEmailInput, setBlockEmailInput] = useState('');
+  const [blockNameInput, setBlockNameInput] = useState('');
+  const [blockReasonInput, setBlockReasonInput] = useState(
+    'Dropped out / no longer teaching at YAO'
+  );
+  const [blockingManual, setBlockingManual] = useState(false);
+  const [restoringKey, setRestoringKey] = useState<string | null>(null);
 
   // Links modal state
   const [linkModalOpen, setLinkModalOpen] = useState(false);
@@ -247,14 +276,21 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
     return Object.entries(counts).sort((a, b) => b[1] - a[1]);
   }, [allSurveys]);
 
+  const revokedEmailSet = useMemo(
+    () => new Set(revokedUsers.map((r) => r.email.toLowerCase())),
+    [revokedUsers]
+  );
+
   const sortedActiveUsers = useMemo(() => {
-    return [...userPresences].sort((a, b) => {
-      const aOnline = isPresenceOnline(a, nowMs) ? 1 : 0;
-      const bOnline = isPresenceOnline(b, nowMs) ? 1 : 0;
-      if (aOnline !== bOnline) return bOnline - aOnline;
-      return (b.lastSeenAt?.toMillis?.() ?? 0) - (a.lastSeenAt?.toMillis?.() ?? 0);
-    });
-  }, [userPresences, nowMs]);
+    return [...userPresences]
+      .filter((u) => !revokedEmailSet.has(u.email.toLowerCase()))
+      .sort((a, b) => {
+        const aOnline = isPresenceOnline(a, nowMs) ? 1 : 0;
+        const bOnline = isPresenceOnline(b, nowMs) ? 1 : 0;
+        if (aOnline !== bOnline) return bOnline - aOnline;
+        return (b.lastSeenAt?.toMillis?.() ?? 0) - (a.lastSeenAt?.toMillis?.() ?? 0);
+      });
+  }, [userPresences, revokedEmailSet, nowMs]);
 
   const onlineUsersCount = useMemo(
     () => sortedActiveUsers.filter((u) => isPresenceOnline(u, nowMs)).length,
@@ -277,6 +313,7 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
       { uid: string; email: string; displayName: string; role: UserRole; photoUrl?: string }
     >();
     userPresences.forEach((p) => {
+      if (revokedEmailSet.has(p.email.toLowerCase())) return;
       byUid.set(p.uid, {
         uid: p.uid,
         email: p.email,
@@ -286,6 +323,7 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
       });
     });
     users.forEach((u) => {
+      if (revokedEmailSet.has(u.email.toLowerCase())) return;
       const prev = byUid.get(u.uid);
       byUid.set(u.uid, {
         uid: u.uid,
@@ -296,7 +334,7 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
       });
     });
     return Array.from(byUid.values()).sort((a, b) => a.email.localeCompare(b.email));
-  }, [users, userPresences]);
+  }, [users, userPresences, revokedEmailSet]);
 
   const sortedSiteLinks = useMemo(() => {
     return [...siteLinks].sort((a, b) => {
@@ -461,6 +499,130 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
       await handleUpdateUserRole(u.uid, cleanEmail, u.displayName, 'teacher');
     } finally {
       setPromotingEmail(null);
+    }
+  };
+
+  const openRevokeModal = (target: { uid: string; email: string; displayName: string }) => {
+    if (target.email.trim().toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL) return;
+    setRevokeNotice('');
+    setRevokeReason('Dropped out / no longer teaching at YAO');
+    setConfirmRevokeTarget(target);
+  };
+
+  const revokeEmailAndCleanUp = async (
+    rawEmail: string,
+    targetUid: string,
+    targetName: string,
+    reason: string
+  ) => {
+    if (!user || !isAdmin) return;
+    const cleanEmail = rawEmail.trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes('@') || cleanEmail === BOOTSTRAPPED_ADMIN_EMAIL) {
+      return;
+    }
+
+    const emailKey = emailToKey(cleanEmail);
+    const matchedUids = new Set<string>();
+    if (targetUid) matchedUids.add(targetUid);
+    users.forEach((u) => {
+      if (u.email.toLowerCase() === cleanEmail) matchedUids.add(u.uid);
+    });
+    userPresences.forEach((p) => {
+      if (p.email.toLowerCase() === cleanEmail) matchedUids.add(p.uid);
+    });
+
+    const primaryUid = targetUid || Array.from(matchedUids)[0] || '';
+    const safeName = (targetName.trim() || cleanEmail.split('@')[0] || 'Removed User').slice(
+      0,
+      120
+    );
+    const safeReason = reason.trim().slice(0, 300);
+    const revokedBy = (myProfile?.displayName || user.displayName || user.email || 'Admin').slice(
+      0,
+      120
+    );
+
+    await setDoc(doc(db, 'revokedUsers', emailKey), {
+      email: cleanEmail.slice(0, 200),
+      uid: primaryUid.slice(0, 128),
+      displayName: safeName,
+      reason: safeReason,
+      revokedBy,
+      revokedAt: serverTimestamp(),
+    });
+
+    const deletions: Array<Promise<unknown>> = [deleteDoc(doc(db, 'allowlist', emailKey))];
+    matchedUids.forEach((uid) => {
+      deletions.push(deleteDoc(doc(db, 'users', uid)));
+      deletions.push(deleteDoc(doc(db, 'userPresence', uid)));
+      deletions.push(deleteDoc(doc(db, 'teachers', uid)));
+    });
+    await Promise.allSettled(deletions);
+  };
+
+  const handleConfirmRevokeUser = async () => {
+    if (!confirmRevokeTarget || !user || !isAdmin) return;
+    setRevokingBusy(true);
+    try {
+      await revokeEmailAndCleanUp(
+        confirmRevokeTarget.email,
+        confirmRevokeTarget.uid,
+        confirmRevokeTarget.displayName,
+        revokeReason
+      );
+      setRevokeNotice(
+        `${confirmRevokeTarget.displayName} (${confirmRevokeTarget.email}) has been permanently removed and blocked. They can no longer open the hub even with the link.`
+      );
+      setConfirmRevokeTarget(null);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, 'revokedUsers');
+    } finally {
+      setRevokingBusy(false);
+    }
+  };
+
+  const handleManualBlockEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanEmail = blockEmailInput.trim().toLowerCase();
+    if (!user || !isAdmin || !cleanEmail || !cleanEmail.includes('@')) return;
+    if (cleanEmail === BOOTSTRAPPED_ADMIN_EMAIL) return;
+
+    setBlockingManual(true);
+    setRevokeNotice('');
+    try {
+      const existing = mergedUsers.find((u) => u.email.toLowerCase() === cleanEmail);
+      await revokeEmailAndCleanUp(
+        cleanEmail,
+        existing?.uid || '',
+        blockNameInput.trim() || existing?.displayName || cleanEmail.split('@')[0],
+        blockReasonInput
+      );
+      setRevokeNotice(
+        `${cleanEmail} has been permanently blocked and cannot access the hub even with the link.`
+      );
+      setBlockEmailInput('');
+      setBlockNameInput('');
+      setBlockReasonInput('Dropped out / no longer teaching at YAO');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, 'revokedUsers');
+    } finally {
+      setBlockingManual(false);
+    }
+  };
+
+  const handleRestoreRevokedUser = async (entry: RevokedUserDoc) => {
+    if (!isAdmin) return;
+    setRestoringKey(entry.id);
+    setRevokeNotice('');
+    try {
+      await deleteDoc(doc(db, 'revokedUsers', entry.id));
+      setRevokeNotice(
+        `Access restored for ${entry.displayName} (${entry.email}). They can sign in again.`
+      );
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `revokedUsers/${entry.id}`);
+    } finally {
+      setRestoringKey(null);
     }
   };
 
@@ -994,14 +1156,43 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                 shows who is actively using the app right now.
               </p>
             </div>
-            <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/70 text-xs font-bold text-emerald-800 dark:text-emerald-300 shrink-0">
-              <span className="relative flex h-2.5 w-2.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500" />
-              </span>
-              {onlineUsersCount} online · {sortedActiveUsers.length} registered
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {revokedUsers.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSubTab('users')}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/70 text-xs font-bold text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-950/60 transition-colors"
+                >
+                  <UserX className="w-3.5 h-3.5" />
+                  {revokedUsers.length} blocked
+                </button>
+              )}
+              <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/70 text-xs font-bold text-emerald-800 dark:text-emerald-300">
+                <span className="relative flex h-2.5 w-2.5">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500" />
+                </span>
+                {onlineUsersCount} online · {sortedActiveUsers.length} registered
+              </div>
             </div>
           </div>
+
+          {revokeNotice && (
+            <div className="flex items-start justify-between gap-3 p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/70 text-xs text-emerald-900 dark:text-emerald-200">
+              <div className="flex items-start gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                <span>{revokeNotice}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRevokeNotice('')}
+                className="text-emerald-700 dark:text-emerald-300 hover:opacity-75"
+                aria-label="Dismiss notice"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
 
           {sortedActiveUsers.length === 0 ? (
             <p className="text-sm text-[#5A4A66] dark:text-[#BBAAC9] py-6 text-center">
@@ -1146,24 +1337,43 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                               <span className="text-xs text-[#7A6888] dark:text-[#9D8AAD]">
                                 Primary Admin
                               </span>
-                            ) : effectiveRole === 'viewer' ? (
-                              <button
-                                type="button"
-                                disabled={promotingEmail === lowerEmail}
-                                onClick={() => handleQuickGrantTeacher(u)}
-                                className="min-h-[34px] inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-[#3B1050] hover:bg-[#4E1869] text-white text-xs font-semibold disabled:opacity-50"
-                              >
-                                <UserPlus className="w-3.5 h-3.5" />
-                                {promotingEmail === lowerEmail ? 'Granting...' : 'Make Teacher'}
-                              </button>
                             ) : (
-                              <button
-                                type="button"
-                                onClick={() => setSubTab('users')}
-                                className="text-xs text-[#3B1050] dark:text-[#E2B8D0] font-semibold hover:underline"
-                              >
-                                Manage in Users
-                              </button>
+                              <div className="inline-flex items-center justify-end gap-2">
+                                {effectiveRole === 'viewer' ? (
+                                  <button
+                                    type="button"
+                                    disabled={promotingEmail === lowerEmail}
+                                    onClick={() => handleQuickGrantTeacher(u)}
+                                    className="min-h-[34px] inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-[#3B1050] hover:bg-[#4E1869] text-white text-xs font-semibold disabled:opacity-50"
+                                  >
+                                    <UserPlus className="w-3.5 h-3.5" />
+                                    {promotingEmail === lowerEmail ? 'Granting...' : 'Make Teacher'}
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => setSubTab('users')}
+                                    className="text-xs text-[#3B1050] dark:text-[#E2B8D0] font-semibold hover:underline"
+                                  >
+                                    Manage in Users
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    openRevokeModal({
+                                      uid: u.uid,
+                                      email: u.email,
+                                      displayName: teacherCard?.displayName || u.displayName,
+                                    })
+                                  }
+                                  className="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-red-200 dark:border-red-900/70 bg-red-50/70 dark:bg-red-950/30 hover:bg-red-100 dark:hover:bg-red-950/60 text-red-700 dark:text-red-300 text-xs font-semibold transition-colors"
+                                  title="Permanently remove & block this user"
+                                >
+                                  <Ban className="w-3.5 h-3.5" />
+                                  Remove
+                                </button>
+                              </div>
                             )}
                           </td>
                         )}
@@ -1526,6 +1736,23 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
               </p>
             </div>
 
+            {revokeNotice && (
+              <div className="flex items-start justify-between gap-3 p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/70 text-xs text-emerald-900 dark:text-emerald-200">
+                <div className="flex items-start gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                  <span>{revokeNotice}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setRevokeNotice('')}
+                  className="text-emerald-700 dark:text-emerald-300 hover:opacity-75"
+                  aria-label="Dismiss notice"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-[#E5D9EC] dark:border-[#332442] text-xs text-[#5A4A66] dark:text-[#BBAAC9]">
@@ -1533,7 +1760,7 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                     <th className="py-2.5 pr-4">User</th>
                     <th className="py-2.5 pr-4">Email</th>
                     <th className="py-2.5 pr-4">Role</th>
-                    <th className="py-2.5 text-right">Change Role</th>
+                    <th className="py-2.5 text-right">Role &amp; Access</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F0E6F5] dark:divide-[#2E203D]">
@@ -1595,26 +1822,43 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                                 Protected Admin
                               </span>
                             ) : (
-                              <select
-                                aria-label={`Role for ${account.email}`}
-                                disabled={busy}
-                                value={account.role}
-                                onChange={(e) =>
-                                  handleUpdateUserRole(
-                                    account.uid,
-                                    account.email,
-                                    account.displayName,
-                                    e.target.value as UserRole
-                                  )
-                                }
-                                className="min-h-[36px] px-2.5 py-1 rounded-lg border border-[#E5D9EC] dark:border-[#332442] bg-[#FAF7FC] dark:bg-[#140D1A] text-xs font-semibold disabled:opacity-50"
-                              >
-                                {ROLE_OPTIONS.map((opt) => (
-                                  <option key={opt.value} value={opt.value}>
-                                    {opt.label}
-                                  </option>
-                                ))}
-                              </select>
+                              <div className="inline-flex items-center justify-end gap-2">
+                                <select
+                                  aria-label={`Role for ${account.email}`}
+                                  disabled={busy}
+                                  value={account.role}
+                                  onChange={(e) =>
+                                    handleUpdateUserRole(
+                                      account.uid,
+                                      account.email,
+                                      account.displayName,
+                                      e.target.value as UserRole
+                                    )
+                                  }
+                                  className="min-h-[36px] px-2.5 py-1 rounded-lg border border-[#E5D9EC] dark:border-[#332442] bg-[#FAF7FC] dark:bg-[#140D1A] text-xs font-semibold disabled:opacity-50"
+                                >
+                                  {ROLE_OPTIONS.map((opt) => (
+                                    <option key={opt.value} value={opt.value}>
+                                      {opt.label}
+                                    </option>
+                                  ))}
+                                </select>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    openRevokeModal({
+                                      uid: account.uid,
+                                      email: account.email,
+                                      displayName: account.displayName,
+                                    })
+                                  }
+                                  className="min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-red-200 dark:border-red-900/70 bg-red-50/70 dark:bg-red-950/30 hover:bg-red-100 dark:hover:bg-red-950/60 text-red-700 dark:text-red-300 text-xs font-semibold transition-colors"
+                                  title="Permanently remove & block this user"
+                                >
+                                  <Ban className="w-3.5 h-3.5" />
+                                  Remove
+                                </button>
+                              </div>
                             )}
                           </td>
                         </tr>
@@ -1733,6 +1977,112 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                                 </button>
                               </div>
                             )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          {/* Permanently Removed / Blocked Users */}
+          <section className="bg-white dark:bg-[#1F1629] rounded-2xl border border-red-200/80 dark:border-red-900/60 p-5 sm:p-6 shadow-sm space-y-5">
+            <div>
+              <h3 className="text-base font-bold text-[#1F122B] dark:text-[#F5EEF9] flex items-center gap-2">
+                <UserX className="w-4 h-4 text-red-600 dark:text-red-400" />
+                Permanently Removed / Blocked Users ({revokedUsers.length})
+              </h3>
+              <p className="text-xs text-[#5A4A66] dark:text-[#BBAAC9] mt-1">
+                Blocked accounts are locked out at the database security level and kicked out
+                immediately — even if they still have the hub link or sign in with Google again.
+              </p>
+            </div>
+
+            <form onSubmit={handleManualBlockEmail} className="grid sm:grid-cols-12 gap-2.5">
+              <input
+                type="email"
+                required
+                maxLength={200}
+                value={blockEmailInput}
+                onChange={(e) => setBlockEmailInput(e.target.value)}
+                placeholder="email.to.block@gmail.com"
+                className="sm:col-span-4 min-h-[44px] px-3.5 py-2 rounded-xl border border-[#E5D9EC] dark:border-[#332442] bg-[#FAF7FC] dark:bg-[#140D1A] text-sm"
+              />
+              <input
+                type="text"
+                maxLength={120}
+                value={blockNameInput}
+                onChange={(e) => setBlockNameInput(e.target.value)}
+                placeholder="Teacher name (optional)"
+                className="sm:col-span-3 min-h-[44px] px-3.5 py-2 rounded-xl border border-[#E5D9EC] dark:border-[#332442] bg-[#FAF7FC] dark:bg-[#140D1A] text-sm"
+              />
+              <input
+                type="text"
+                maxLength={300}
+                value={blockReasonInput}
+                onChange={(e) => setBlockReasonInput(e.target.value)}
+                placeholder="Reason (optional)"
+                className="sm:col-span-3 min-h-[44px] px-3.5 py-2 rounded-xl border border-[#E5D9EC] dark:border-[#332442] bg-[#FAF7FC] dark:bg-[#140D1A] text-sm"
+              />
+              <button
+                type="submit"
+                disabled={blockingManual}
+                className="sm:col-span-2 min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-semibold disabled:opacity-50"
+              >
+                <Ban className="w-4 h-4" />
+                {blockingManual ? 'Blocking...' : 'Block'}
+              </button>
+            </form>
+
+            {revokedUsers.length === 0 ? (
+              <p className="text-xs text-[#5A4A66] dark:text-[#BBAAC9] py-2">
+                No users are currently blocked. Click <strong>Remove</strong> beside any teacher in{' '}
+                <strong>Live Presence</strong> or <strong>Users &amp; Roles</strong> to permanently
+                revoke their access.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b border-[#E5D9EC] dark:border-[#332442] text-xs text-[#5A4A66] dark:text-[#BBAAC9]">
+                    <tr>
+                      <th className="py-2.5 pr-4">Name</th>
+                      <th className="py-2.5 pr-4">Blocked Email</th>
+                      <th className="py-2.5 pr-4">Reason</th>
+                      <th className="py-2.5 pr-4">Removed</th>
+                      <th className="py-2.5 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F0E6F5] dark:divide-[#2E203D]">
+                    {revokedUsers.map((entry) => {
+                      const revokedMs = entry.revokedAt?.toMillis?.() ?? 0;
+                      return (
+                        <tr key={entry.id}>
+                          <td className="py-2.5 pr-4 font-medium text-[#1F122B] dark:text-[#F5EEF9]">
+                            {entry.displayName}
+                          </td>
+                          <td className="py-2.5 pr-4 font-mono text-xs text-red-700 dark:text-red-300">
+                            {entry.email}
+                          </td>
+                          <td className="py-2.5 pr-4 text-xs text-[#5A4A66] dark:text-[#BBAAC9]">
+                            {entry.reason || '—'}
+                          </td>
+                          <td className="py-2.5 pr-4 text-xs text-[#7A6888] dark:text-[#9D8AAD] whitespace-nowrap">
+                            {revokedMs > 0
+                              ? formatLocalDateTime(new Date(revokedMs).toISOString())
+                              : 'Just now'}
+                          </td>
+                          <td className="py-2.5 text-right whitespace-nowrap">
+                            <button
+                              type="button"
+                              disabled={restoringKey === entry.id}
+                              onClick={() => handleRestoreRevokedUser(entry)}
+                              className="min-h-[34px] inline-flex items-center gap-1 px-3 py-1 rounded-lg border border-[#E5D9EC] dark:border-[#332442] bg-[#FAF7FC] dark:bg-[#140D1A] hover:bg-[#F4EEF7] dark:hover:bg-[#2A1D38] text-[#3B1050] dark:text-[#E8D5F5] text-xs font-semibold disabled:opacity-50"
+                            >
+                              <RotateCcw className="w-3.5 h-3.5" />
+                              {restoringKey === entry.id ? 'Restoring...' : 'Restore access'}
+                            </button>
                           </td>
                         </tr>
                       );
@@ -2498,6 +2848,102 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
           setEditingLink(null);
         }}
       />
+
+      {confirmRevokeTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="revoke-user-modal-title"
+        >
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#1F1629] border border-[#E5D9EC] dark:border-[#332442] shadow-xl p-6 space-y-5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-red-50 dark:bg-red-950/50 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
+                  <UserX className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3
+                    id="revoke-user-modal-title"
+                    className="text-base font-bold text-[#1F122B] dark:text-[#F5EEF9]"
+                  >
+                    Permanently remove &amp; block user?
+                  </h3>
+                  <p className="text-xs text-[#5A4A66] dark:text-[#BBAAC9] mt-0.5">
+                    <strong className="text-[#1F122B] dark:text-white">
+                      {confirmRevokeTarget.displayName}
+                    </strong>{' '}
+                    (<span className="font-mono">{confirmRevokeTarget.email}</span>)
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={revokingBusy}
+                onClick={() => setConfirmRevokeTarget(null)}
+                className="text-[#7A6888] hover:text-[#1F122B] dark:hover:text-white"
+                aria-label="Close"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="rounded-xl bg-red-50/70 dark:bg-red-950/30 border border-red-200/80 dark:border-red-900/60 p-3.5 text-xs text-red-900 dark:text-red-200 space-y-1.5 leading-relaxed">
+              <p>
+                • They will be <strong>kicked out immediately</strong> and blocked from viewing or
+                editing anything in the hub — even if they still have the link or sign in with
+                Google again.
+              </p>
+              <p>
+                • Their profile will be removed from <strong>Live Presence</strong>,{' '}
+                <strong>Users</strong>, and <strong>Meet the Team</strong>.
+              </p>
+              <p>
+                • You can restore their access later from{' '}
+                <strong>Admin Dashboard → Users → Blocked Users</strong>.
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="revoke-reason-input"
+                className="block text-xs font-semibold text-[#3A2847] dark:text-[#DFD0EC]"
+              >
+                Reason (optional, visible to admins only)
+              </label>
+              <input
+                id="revoke-reason-input"
+                type="text"
+                maxLength={300}
+                value={revokeReason}
+                onChange={(e) => setRevokeReason(e.target.value)}
+                placeholder="e.g., Left YAO English"
+                className="w-full min-h-[42px] px-3.5 py-2 rounded-xl border border-[#E5D9EC] dark:border-[#332442] bg-[#FAF7FC] dark:bg-[#140D1A] text-sm"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-1">
+              <button
+                type="button"
+                disabled={revokingBusy}
+                onClick={() => setConfirmRevokeTarget(null)}
+                className="min-h-[42px] px-4 py-2 rounded-xl border border-[#E5D9EC] dark:border-[#332442] text-sm font-semibold text-[#3A2847] dark:text-[#DFD0EC] hover:bg-[#FAF7FC] dark:hover:bg-[#2A1D38] disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={revokingBusy}
+                onClick={handleConfirmRevokeUser}
+                className="min-h-[42px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-semibold disabled:opacity-50"
+              >
+                <Ban className="w-4 h-4" />
+                {revokingBusy ? 'Removing...' : 'Remove & Block Permanently'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
