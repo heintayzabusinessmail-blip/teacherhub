@@ -33,6 +33,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -355,6 +356,81 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
     );
   }
 
+  const upsertUserAccountRole = async (
+    targetUid: string,
+    cleanEmail: string,
+    targetName: string,
+    nextRole: UserRole,
+    photoUrl?: string
+  ) => {
+    if (!user || !isAdmin || !targetUid) return;
+    const now = serverTimestamp();
+    const safeName = (targetName || cleanEmail.split('@')[0] || 'User').slice(0, 120);
+    const actorName = (myProfile?.displayName || user.displayName || user.email || 'Admin').slice(
+      0,
+      120
+    );
+    const userRef = doc(db, 'users', targetUid);
+    const existingSnap = await getDoc(userRef);
+    if (existingSnap.exists()) {
+      await updateDoc(userRef, {
+        displayName: safeName,
+        role: nextRole,
+        updatedBy: actorName,
+        updatedAt: now,
+      });
+    } else {
+      const presencePhoto =
+        photoUrl ?? userPresences.find((p) => p.uid === targetUid)?.photoUrl ?? '';
+      await setDoc(userRef, {
+        uid: targetUid,
+        email: cleanEmail.slice(0, 200),
+        displayName: safeName,
+        role: nextRole,
+        photoUrl: presencePhoto.slice(0, 150000),
+        updatedBy: actorName,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+  };
+
+  const upsertAllowlistRole = async (
+    cleanEmail: string,
+    targetName: string,
+    nextRole: UserRole
+  ) => {
+    if (!user || !isAdmin || !cleanEmail) return;
+    const now = serverTimestamp();
+    const allowId = emailToKey(cleanEmail);
+    const allowRef = doc(db, 'allowlist', allowId);
+    const existingSnap = await getDoc(allowRef);
+    const existingAllow = existingSnap.exists() ? existingSnap.data() : null;
+    const safeName = (
+      targetName ||
+      (typeof existingAllow?.displayName === 'string' ? existingAllow.displayName : '') ||
+      cleanEmail.split('@')[0] ||
+      'User'
+    ).slice(0, 120);
+    if (existingSnap.exists()) {
+      await updateDoc(allowRef, {
+        role: nextRole,
+        displayName: safeName,
+        updatedAt: now,
+      });
+    } else {
+      await setDoc(allowRef, {
+        email: cleanEmail.slice(0, 200),
+        role: nextRole,
+        displayName: safeName,
+        addedBy: user.uid,
+        isSample: false,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+  };
+
   const handleUpdateUserRole = async (
     targetUid: string,
     targetEmail: string,
@@ -366,40 +442,18 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
     if (cleanEmail === BOOTSTRAPPED_ADMIN_EMAIL && nextRole !== 'admin') return;
 
     setUpdatingUserUid(targetUid);
+    setRevokeNotice('');
     try {
-      const now = serverTimestamp();
-      await setDoc(
-        doc(db, 'users', targetUid),
-        {
-          uid: targetUid,
-          email: cleanEmail.slice(0, 200),
-          displayName: (targetName || cleanEmail.split('@')[0] || 'User').slice(0, 120),
-          role: nextRole,
-          updatedAt: now,
-        },
-        { merge: true }
-      );
+      await upsertUserAccountRole(targetUid, cleanEmail, targetName, nextRole);
       if (cleanEmail) {
-        const allowId = emailToKey(cleanEmail);
-        const existingAllow = allowlist.find((a) => a.id === allowId);
-        if (existingAllow) {
-          await updateDoc(doc(db, 'allowlist', allowId), {
-            role: nextRole,
-            displayName: (targetName || existingAllow.displayName || cleanEmail.split('@')[0] || 'User').slice(0, 120),
-            updatedAt: now,
-          });
-        } else {
-          await setDoc(doc(db, 'allowlist', allowId), {
-            email: cleanEmail.slice(0, 200),
-            role: nextRole,
-            displayName: (targetName || cleanEmail.split('@')[0] || 'User').slice(0, 120),
-            addedBy: user.uid,
-            isSample: false,
-            createdAt: now,
-            updatedAt: now,
-          });
+        await upsertAllowlistRole(cleanEmail, targetName, nextRole);
+        if (revokedEmailSet.has(cleanEmail)) {
+          await deleteDoc(doc(db, 'revokedUsers', emailToKey(cleanEmail))).catch(() => {});
         }
       }
+      setRevokeNotice(
+        `Updated ${targetName || cleanEmail} to ${nextRole}.`
+      );
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `users/${targetUid}`);
     } finally {
@@ -416,16 +470,7 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
       const cleanEmail = newEmail.trim().toLowerCase();
       const id = emailToKey(cleanEmail);
       const displayName = (newName.trim() || cleanEmail.split('@')[0]).slice(0, 120);
-      const now = serverTimestamp();
-      await setDoc(doc(db, 'allowlist', id), {
-        email: cleanEmail.slice(0, 200),
-        role: newRole,
-        displayName,
-        addedBy: user.uid,
-        isSample: false,
-        createdAt: now,
-        updatedAt: now,
-      });
+      await upsertAllowlistRole(cleanEmail, displayName, newRole);
       // If this email was previously blocked, remove the block since admin explicitly approved it
       if (revokedEmailSet.has(cleanEmail)) {
         await deleteDoc(doc(db, 'revokedUsers', id)).catch(() => {});
@@ -433,16 +478,12 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
       // Also update users/{uid}.role immediately if this email already signed in
       const existingUser = mergedUsers.find((u) => u.email.toLowerCase() === cleanEmail);
       if (existingUser) {
-        await setDoc(
-          doc(db, 'users', existingUser.uid),
-          {
-            uid: existingUser.uid,
-            email: cleanEmail.slice(0, 200),
-            displayName: existingUser.displayName || displayName,
-            role: newRole,
-            updatedAt: now,
-          },
-          { merge: true }
+        await upsertUserAccountRole(
+          existingUser.uid,
+          cleanEmail,
+          existingUser.displayName || displayName,
+          newRole,
+          existingUser.photoUrl
         );
       }
       setRevokeNotice(
@@ -459,27 +500,23 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
   };
 
   const handleChangeRole = async (id: string, entryEmail: string, nextRole: UserRole) => {
-    if (!isAdmin) return;
+    if (!user || !isAdmin) return;
     try {
-      const now = serverTimestamp();
+      const cleanEmail = entryEmail.trim().toLowerCase();
       await updateDoc(doc(db, 'allowlist', id), {
         role: nextRole,
-        updatedAt: now,
+        updatedAt: serverTimestamp(),
       });
       const existingUser = mergedUsers.find(
-        (u) => u.email.toLowerCase() === entryEmail.toLowerCase()
+        (u) => u.email.toLowerCase() === cleanEmail
       );
       if (existingUser) {
-        await setDoc(
-          doc(db, 'users', existingUser.uid),
-          {
-            uid: existingUser.uid,
-            email: entryEmail.toLowerCase().slice(0, 200),
-            displayName: existingUser.displayName,
-            role: nextRole,
-            updatedAt: now,
-          },
-          { merge: true }
+        await upsertUserAccountRole(
+          existingUser.uid,
+          cleanEmail,
+          existingUser.displayName,
+          nextRole,
+          existingUser.photoUrl
         );
       }
     } catch (err) {
@@ -629,19 +666,15 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
     setRestoringKey(entry.id);
     setRevokeNotice('');
     try {
-      const now = serverTimestamp();
+      const cleanEmail = entry.email.trim().toLowerCase();
+      const safeName = (entry.displayName || cleanEmail.split('@')[0] || 'Teacher').slice(0, 120);
       await deleteDoc(doc(db, 'revokedUsers', entry.id));
-      await setDoc(doc(db, 'allowlist', entry.id), {
-        email: entry.email.toLowerCase().slice(0, 200),
-        role: 'teacher',
-        displayName: (entry.displayName || entry.email.split('@')[0] || 'Teacher').slice(0, 120),
-        addedBy: user.uid,
-        isSample: false,
-        createdAt: now,
-        updatedAt: now,
-      });
+      await upsertAllowlistRole(cleanEmail, safeName, 'teacher');
+      if (entry.uid) {
+        await upsertUserAccountRole(entry.uid, cleanEmail, safeName, 'teacher');
+      }
       setRevokeNotice(
-        `Access restored for ${entry.displayName} (${entry.email}) and added back to Approved Emails as a teacher.`
+        `Access restored for ${safeName} (${cleanEmail}) as a Teacher.`
       );
     } catch (err) {
       handleFirestoreError(err, OperationType.DELETE, `revokedUsers/${entry.id}`);
@@ -1242,12 +1275,13 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                     const firstMs = u.firstSignedInAt?.toMillis?.() ?? 0;
                     const lowerEmail = u.email.toLowerCase();
                     const isOwnerRow = lowerEmail === BOOTSTRAPPED_ADMIN_EMAIL;
+                    const userAccount = users.find((acc) => acc.uid === u.uid);
                     const allowEntry = allowlist.find(
                       (a) => a.email.toLowerCase() === lowerEmail
                     );
                     const effectiveRole: UserRole = isOwnerRow
                       ? 'admin'
-                      : allowEntry?.role || u.role;
+                      : userAccount?.role || allowEntry?.role || u.role;
                     const teacherCard = teachers.find((t) => t.uid === u.uid);
 
                     return (
